@@ -117,7 +117,7 @@ Skipping cell-state $Z$ storage cuts peak Python RAM $13$--$38\times$ ($1{,}645\
 
 \section{Conclusion}
 
-\texttt{scprism} unifies Bayesian and deterministic bulk RNA-seq deconvolution in Python with direct scverse/\texttt{AnnData} I/O. By avoiding $(N, G, K_{\mathrm{state}})$ intermediate tensors and fusing GPU Gibbs sampling in Triton, it completes full TCGA cohorts in 0.11--8.22\,s and scales to 5,000 tumor samples within 301\,MB of GPU memory.
+\texttt{scprism} unifies Bayesian and deterministic bulk RNA-seq deconvolution in Python with direct scverse/\texttt{AnnData} I/O. By avoiding $(N, G, K_{\mathrm{state}})$ intermediate tensors and fusing GPU Gibbs sampling in Triton, it completes the 169-sample TCGA-GBM cohort in 0.11--8.22\,s and scales deterministic deconvolution to 5,000 tumor samples within 301\,MB of GPU memory.
 
 \section{Competing interests}
 No competing interest is declared.
