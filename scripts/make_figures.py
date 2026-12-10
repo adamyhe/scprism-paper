@@ -303,10 +303,10 @@ def _draw_architecture(ax: plt.Axes) -> None:
     ax.axis("off")
 
     zones = [
-        (0.04, 2.62, "Inputs & collapse"),
-        (2.82, 3.04, "Initial inference"),
-        (6.02, 2.20, "Reference update"),
-        (8.38, 2.18, "Final & embedding"),
+        (0.04, 2.54, "Inputs & collapse"),
+        (2.78, 3.10, "Initial inference"),
+        (6.08, 2.16, "Reference update"),
+        (8.42, 2.14, "Final & embedding"),
     ]
     for zx, zw, zlabel in zones:
         ax.add_patch(
@@ -348,108 +348,134 @@ def _draw_architecture(ax: plt.Axes) -> None:
             zorder=4,
         )
 
-    # Zone 1: Sparse scRNA CSR -> state reference phi; Bulk X (with AnnData / array I/O cue)
-    _draw_matrix_glyph(ax, 0.24, 1.36, 0.68, 0.56, kind="sparse", color=C["slate_dark"], seed=1)
-    ax.text(0.58, 1.97, "scRNA CSR", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(0.58, 1.29, r"$R_{M \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
+    # Zone 1: Sparse scRNA CSR -> state reference phi; Bulk X (right-aligned with phi)
+    _draw_matrix_glyph(ax, 0.22, 1.38, 0.66, 0.54, kind="sparse", color=C["slate_dark"], seed=1)
+    ax.text(0.55, 1.97, "scRNA CSR", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(0.55, 1.31, r"$R_{M \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
 
-    arrow(1.00, 1.64, 1.36, 1.64)
+    arrow(0.94, 1.65, 1.30, 1.65)
 
-    _draw_matrix_glyph(ax, 1.42, 1.38, 0.86, 0.50, kind="bands", color=C["slate_dark"], seed=2)
-    ax.text(1.85, 1.94, "States", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(1.85, 1.30, r"$\phi_{K \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
+    _draw_matrix_glyph(ax, 1.36, 1.40, 0.86, 0.50, kind="bands", color=C["slate_dark"], seed=2)
+    ax.text(1.79, 1.95, "States", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(1.79, 1.32, r"$\phi_{K \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
 
-    _draw_matrix_glyph(ax, 0.90, 0.36, 0.84, 0.54, kind="dense", color=C["slate_dark"], seed=3)
-    ax.text(1.32, 0.94, "Bulk", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(1.32, 0.29, r"$X_{N \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
+    _draw_matrix_glyph(ax, 1.36, 0.36, 0.86, 0.52, kind="dense", color=C["slate_dark"], seed=3)
+    ax.text(1.79, 0.93, "Bulk", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(1.79, 0.29, r"$X_{N \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
 
     # Subtle AnnData / array entry badge linking to both R and X
     ax.add_patch(
         mpatches.FancyBboxPatch(
-            (0.14, 0.44), 0.62, 0.42,
+            (0.22, 0.42), 0.66, 0.42,
             boxstyle="round,pad=0.02,rounding_size=0.05",
             facecolor="white", edgecolor=C["slate_light"], lw=0.65, ls="--", zorder=3,
         )
     )
-    ax.text(0.45, 0.71, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"], zorder=4)
-    ax.text(0.45, 0.54, "/ array", ha="center", va="center", fontsize=5.2, color=C["slate_mid"], zorder=4)
-    ax.plot([0.45, 0.45], [0.89, 1.07], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
-    ax.plot([0.78, 0.88], [0.64, 0.64], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
+    ax.text(0.55, 0.70, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"], zorder=4)
+    ax.text(0.55, 0.53, "/ array", ha="center", va="center", fontsize=5.2, color=C["slate_mid"], zorder=4)
+    ax.plot([0.55, 0.55], [0.87, 1.07], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
+    ax.plot([0.92, 1.32], [0.62, 0.62], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
 
-    # Zone 2: Two parallel backends + crossed-out (N x G x K) cube -> sufficient stats
-    arrow(2.36, 1.62, 2.96, 1.62)
-    arrow(1.76, 0.64, 2.96, 0.64)
+    # Merge both inputs (phi and X) -> single arrow into mutually exclusive solver container
+    in_x = 2.40
+    solver_mid_y = 1.32
+    ax.plot([2.28, in_x, in_x, 2.28], [1.65, 1.65, 0.62, 0.62], color=C["slate_dark"], lw=0.8, zorder=3)
+    arrow(in_x, solver_mid_y, 2.90, solver_mid_y)
+
+    # Zone 2: Dashed "choose one" solver container (InstaPrism OR BayesPrism) + crossed (N x G x K) cube
+    ax.add_patch(
+        mpatches.FancyBboxPatch(
+            (2.94, 0.62), 1.46, 1.40,
+            boxstyle="round,pad=0.02,rounding_size=0.07",
+            facecolor="white", edgecolor=C["slate_mid"], lw=0.75, ls="--", zorder=2,
+        )
+    )
 
     ax.add_patch(
         mpatches.FancyBboxPatch(
-            (3.02, 1.38), 1.40, 0.52,
+            (3.04, 1.48), 1.26, 0.46,
             boxstyle="round,pad=0.02,rounding_size=0.06",
             facecolor=C["teal_soft"], edgecolor=C["teal"], lw=0.85, zorder=3,
         )
     )
-    ax.text(3.72, 1.72, "InstaPrism", ha="center", va="center", fontsize=6.4, fontweight="bold", color=C["teal"], zorder=4)
-    ax.text(3.72, 1.52, "GEMM / graph", ha="center", va="center", fontsize=5.6, color=C["ink"], zorder=4)
+    ax.text(3.67, 1.79, "InstaPrism", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C["teal"], zorder=4)
+    ax.text(3.67, 1.60, "GEMM / graph", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
+
+    # Centered "or" divider pill between mutually exclusive solvers
+    ax.plot([3.12, 3.46], [1.32, 1.32], color=C["slate_light"], lw=0.7, zorder=3)
+    ax.plot([3.88, 4.22], [1.32, 1.32], color=C["slate_light"], lw=0.7, zorder=3)
+    ax.add_patch(
+        mpatches.FancyBboxPatch(
+            (3.52, 1.24), 0.30, 0.16,
+            boxstyle="round,pad=0.01,rounding_size=0.07",
+            facecolor=C["bg_tint"], edgecolor=C["slate_light"], lw=0.65, zorder=4,
+        )
+    )
+    ax.text(3.67, 1.32, "or", ha="center", va="center", fontsize=5.4, fontweight="bold", style="italic", color=C["slate_mid"], zorder=5)
 
     ax.add_patch(
         mpatches.FancyBboxPatch(
-            (3.02, 0.38), 1.40, 0.52,
+            (3.04, 0.70), 1.26, 0.46,
             boxstyle="round,pad=0.02,rounding_size=0.06",
             facecolor=C["cobalt_soft"], edgecolor=C["cobalt"], lw=0.85, zorder=3,
         )
     )
-    ax.text(3.72, 0.72, "BayesPrism", ha="center", va="center", fontsize=6.4, fontweight="bold", color=C["cobalt"], zorder=4)
-    ax.text(3.72, 0.52, "Triton Gibbs", ha="center", va="center", fontsize=5.6, color=C["ink"], zorder=4)
+    ax.text(3.67, 1.01, "BayesPrism", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C["cobalt"], zorder=4)
+    ax.text(3.67, 0.82, "Triton Gibbs", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
 
-    _draw_crossed_cube(ax, 3.22, 1.00, 0.22)
-    ax.text(3.60, 1.13, r"no $N \times G \times K$", ha="left", va="center", fontsize=5.6, fontweight="bold", color=C["crimson"])
+    # Crossed-out 3D tensor annotation cleanly below the solver container (applies to both solvers)
+    _draw_crossed_cube(ax, 3.06, 0.24, 0.20)
+    ax.text(3.40, 0.36, r"no $N \times G \times K$", ha="left", va="center", fontsize=5.6, fontweight="bold", color=C["crimson"])
 
-    ax.plot([4.46, 4.62, 4.62], [1.64, 1.64, 0.64], color=C["slate_dark"], lw=0.8, zorder=3)
-    ax.plot([4.46, 4.62], [0.64, 0.64], color=C["slate_dark"], lw=0.8, zorder=3)
-    arrow(4.62, 1.56, 4.90, 1.56)
-    arrow(4.62, 0.64, 4.90, 0.64)
+    # Single stem out of solver container -> symmetric fork to BOTH Z_gt and Z_{ng,mal}
+    out_x = 4.64
+    ax.plot([4.42, out_x], [solver_mid_y, solver_mid_y], color=C["slate_dark"], lw=0.8, zorder=3)
+    ax.plot([out_x, out_x], [0.64, 1.60], color=C["slate_dark"], lw=0.8, zorder=3)
+    arrow(out_x, 1.60, 4.92, 1.60)
+    arrow(out_x, 0.64, 4.92, 0.64)
 
-    _draw_matrix_glyph(ax, 4.96, 1.32, 0.48, 0.58, kind="bands", color=C["teal"], seed=4)
-    ax.text(5.20, 1.24, r"$Z_{gt}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
+    _draw_matrix_glyph(ax, 4.98, 1.32, 0.48, 0.56, kind="bands", color=C["ochre"], seed=4)
+    ax.text(5.22, 1.24, r"$Z_{gt}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
 
-    _draw_matrix_glyph(ax, 4.96, 0.42, 0.76, 0.44, kind="dense", color=C["crimson"], seed=5)
-    ax.text(5.34, 0.34, r"$Z_{ng,\mathrm{mal}}$", ha="center", va="top", fontsize=6.1, color=C["ink"])
+    _draw_matrix_glyph(ax, 4.98, 0.42, 0.76, 0.44, kind="dense", color=C["crimson"], seed=5)
+    ax.text(5.36, 0.34, r"$Z_{ng,\mathrm{mal}}$", ha="center", va="top", fontsize=6.1, color=C["ink"])
 
     # Zone 3: Factored reference update (psi_env shared + psi_mal per-sample)
-    arrow(5.52, 1.60, 6.24, 1.60, color=C["ochre"])
-    arrow(5.78, 0.64, 6.24, 0.64, color=C["crimson"])
+    arrow(5.54, 1.60, 6.26, 1.60, color=C["ochre"])
+    arrow(5.80, 0.64, 6.26, 0.64, color=C["crimson"])
 
-    _draw_matrix_glyph(ax, 6.30, 1.34, 0.90, 0.48, kind="bands", color=C["slate_dark"], seed=6)
-    ax.text(6.75, 1.88, "SIMD MAP", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["ochre"])
-    ax.text(6.75, 1.26, r"$\psi_{\mathrm{env}}$ (shared)", ha="center", va="top", fontsize=5.8, color=C["ink"])
+    _draw_matrix_glyph(ax, 6.32, 1.34, 0.88, 0.48, kind="bands", color=C["slate_dark"], seed=6)
+    ax.text(6.76, 1.88, "SIMD MAP", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["ochre"])
+    ax.text(6.76, 1.26, r"$\psi_{\mathrm{env}}$ (shared)", ha="center", va="top", fontsize=5.8, color=C["ink"])
 
-    _draw_matrix_glyph(ax, 6.30, 0.42, 0.90, 0.46, kind="dense", color=C["crimson"], seed=7)
-    ax.text(6.75, 0.94, "MLE", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["crimson"])
-    ax.text(6.75, 0.34, r"$\psi_{\mathrm{mal}}$ (per-sample)", ha="center", va="top", fontsize=5.8, color=C["ink"])
+    _draw_matrix_glyph(ax, 6.32, 0.42, 0.88, 0.46, kind="dense", color=C["crimson"], seed=7)
+    ax.text(6.76, 0.94, "MLE", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["crimson"])
+    ax.text(6.76, 0.34, r"$\psi_{\mathrm{mal}}$ (per-sample)", ha="center", va="top", fontsize=5.8, color=C["ink"])
 
     bx = 7.46
     ax.plot([7.28, bx, bx, 7.28], [1.58, 1.58, 0.65, 0.65], color=C["slate_dark"], lw=0.8, zorder=3)
     ax.text(bx + 0.08, 1.12, "Factored\nref", ha="left", va="center", fontsize=5.6, color=C["slate_dark"])
-    arrow(bx, 1.50, 8.50, 1.50)
+    arrow(bx, 1.50, 8.52, 1.50)
 
     # Zone 4: Final pass + optional conditional EM embedding
-    _draw_matrix_glyph(ax, 8.56, 1.22, 0.92, 0.62, kind="fractions", color=C["slate_dark"], seed=8)
-    ax.text(9.02, 1.90, "Final pass", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(9.02, 1.14, r"$\theta_f, \theta_{\mathrm{cv}}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
+    _draw_matrix_glyph(ax, 8.58, 1.22, 0.90, 0.62, kind="fractions", color=C["slate_dark"], seed=8)
+    ax.text(9.03, 1.90, "Final pass", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(9.03, 1.14, r"$\theta_f, \theta_{\mathrm{cv}}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
 
     ax.text(10.06, 1.62, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"])
     ax.text(10.06, 1.44, r"$Z$ / markers", ha="center", va="center", fontsize=5.3, color=C["slate_mid"])
     arrow(9.52, 1.53, 9.68, 1.53, color=C["slate_mid"], ls=":")
 
-    arrow(9.02, 0.92, 9.02, 0.74, color=C["plum"], ls="--")
+    arrow(9.03, 0.92, 9.03, 0.74, color=C["plum"], ls="--")
     ax.add_patch(
         mpatches.FancyBboxPatch(
-            (8.52, 0.24), 1.92, 0.44,
+            (8.54, 0.24), 1.90, 0.44,
             boxstyle="round,pad=0.02,rounding_size=0.06",
             facecolor=C["plum_soft"], edgecolor=C["plum"], lw=0.75, zorder=3,
         )
     )
-    ax.text(9.48, 0.52, "Conditional EM", ha="center", va="center", fontsize=6.0, fontweight="bold", color=C["plum"], zorder=4)
-    ax.text(9.48, 0.34, r"programs $\eta, \omega$", ha="center", va="center", fontsize=5.6, color=C["ink"], zorder=4)
+    ax.text(9.49, 0.52, "Conditional EM", ha="center", va="center", fontsize=6.0, fontweight="bold", color=C["plum"], zorder=4)
+    ax.text(9.49, 0.34, r"programs $\eta, \omega$", ha="center", va="center", fontsize=5.6, color=C["ink"], zorder=4)
 
 
 # ---------------------------------------------------------------------------

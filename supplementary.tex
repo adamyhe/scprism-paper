@@ -78,7 +78,7 @@ After each $Z$ sweep, a fused Triton kernel (\texttt{triton\_dirichlet\_step}, o
 
 CPU \texttt{InstaPrismBackend} runs dense shared-reference fixed-point iterations as batched two-GEMM updates with BLAS threads bounded via \texttt{threadpoolctl}, while sparse CSR mixtures and tumor-mode final passes use per-sample Numba kernels. GPU \texttt{TorchInstaPrismBackend} captures fixed-point blocks in CUDA graphs with exact first-iteration convergence freezing, caches host-staged $X$ tensors via pinned memory, computes $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ via factored two-GEMM reductions, and dispatches a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) at $N \ge 500$ so no $(N, C, G)$ reference tensor is materialized.
 
-Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types via \texttt{prange}, caching unnormalized softmax weights and evaluating \texttt{exp} via branchless Cody--Waite range reduction with a degree-13 polynomial ($<1$ unit in the last place, ULP, in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts. During \texttt{Prism.from\_counts}, compressed sparse row (CSR) references ($M$ cells $\times$ $G$ genes) collapse directly from native \texttt{float32}/\texttt{int32} buffers via a single-pass Numba kernel, and \texttt{scprism.pp.get\_exp\_stat} combines Welford online variance over stored nonzeros with Chan's implicit-zero formula to avoid $(M, G)$ densification.
+Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types via \texttt{prange}, using a branchless LLVM \texttt{nnan nsz} select intrinsic to emit SIMD \texttt{vmaxpd} in the fused max-and-dot pass, zero-copy buffer swaps throughout the line search, BLAS \texttt{dgemv} (bounded via \texttt{threadpoolctl}) for shared-gamma MLE matvecs, and cached unnormalized softmax weights with \texttt{exp} evaluated via branchless Cody--Waite range reduction and a degree-12 Estrin polynomial ($<5\times 10^{-16}$ relative error in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts. During \texttt{Prism.from\_counts}, compressed sparse row (CSR) references ($M$ cells $\times$ $G$ genes) collapse directly from native \texttt{float32}/\texttt{int32} buffers via a single-pass Numba kernel, and \texttt{scprism.pp.get\_exp\_stat} combines Welford online variance over stored nonzeros with Chan's implicit-zero formula to avoid $(M, G)$ densification.
 
 \subsection{Benchmarking protocol}
 
@@ -91,7 +91,7 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \centering
 \includegraphics[width=\textwidth]{figS1_parity_calibration.pdf}
 \caption{\textbf{Reference parity, ground-truth accuracy, and posterior uncertainty.}
-\textbf{a}, Absolute differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CUDA BayesPrism vs. R BayesPrism ($3.6\times 10^{-4}$ and $2.3\times 10^{-4}$).
+\textbf{a}, Absolute differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CUDA BayesPrism vs. R BayesPrism ($3.5\times 10^{-4}$ and $2.1\times 10^{-4}$).
 \textbf{b}, Final fraction ($\theta_f$) root-mean-square error (RMSE) across three simulated cohorts ($N=100$, $G=5{,}000$).
 \textbf{c}, Exact-multinomial Gibbs posterior standard deviation ($\text{SD} = \theta_f \cdot \mathrm{CV}$) vs. empirical error $|\hat{\theta} - \theta_{\mathrm{true}}|$ at 500K ($\rho = 0.49$) and 50K ($\rho = 0.56$) reads; curves link quantile medians and dashed line shows $y=x$.}
 \label{fig:S1}
@@ -101,9 +101,9 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \centering
 \includegraphics[width=\textwidth]{figS2_kernels_ablations.pdf}
 \caption{\textbf{Kernel fusion, CPU threading, optimizer budget, and tumor-mode ablations.}
-\textbf{a}, Eager PyTorch vs. fused Triton GPU Gibbs ($N=25$, $G=16{,}145$, $K=73$, 1,000 iterations): $26.2\times$ faster / $5.7\times$ less VRAM (Exact) and $8.2\times$ faster / $6.8\times$ less VRAM (Poisson).
-\textbf{b}, CPU InstaPrism scaling from 1 to 8 threads on TCGA-GBM ($2.63 \to 0.68$\,s).
-\textbf{c}, Default \texttt{opt\_max\_iter=500} (0.71\,s) vs. $100{,}000$ (3.04\,s; $\max|\Delta\theta_f| = 2.2\times 10^{-4}$).
+\textbf{a}, Eager PyTorch vs. fused Triton GPU Gibbs ($N=25$, $G=16{,}145$, $K=73$, 1,000 iterations): $24.8\times$ faster / $5.7\times$ less VRAM (Exact) and $8.2\times$ faster / $6.8\times$ less VRAM (Poisson).
+\textbf{b}, CPU InstaPrism scaling from 1 to 8 threads on TCGA-GBM ($2.55 \to 0.65$\,s; reference update $71 \to 18$\,ms).
+\textbf{c}, Default \texttt{opt\_max\_iter=500} (0.67\,s) vs. $100{,}000$ (1.67\,s; $\max|\Delta\theta_f| = 1.8\times 10^{-4}$).
 \textbf{d}, Tumor vs. non-tumor runtime at $N=169$ and $N=1{,}000$.}
 \label{fig:S2}
 \end{figure}
@@ -113,7 +113,7 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \includegraphics[width=\textwidth]{figS3_memory_ingestion.pdf}
 \caption{\textbf{Host memory footprint, on-demand $Z$ rebuild, and sparse scRNA-seq collapse.}
 \textbf{a}, Peak Python RAM (\texttt{tracemalloc}) on TCGA-GBM with \texttt{keep\_cell\_state\_z=False} vs. \texttt{True} ($13$--$38\times$ savings).
-\textbf{b}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (477\,ms).
+\textbf{b}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (90\,ms).
 \textbf{c}, Sparse CSR \texttt{Prism.from\_counts} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
 \label{fig:S3}
 \end{figure}
