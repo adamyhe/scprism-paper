@@ -59,7 +59,7 @@
 \abstract{\fontseries{m}\selectfont
 \textbf{Motivation:} BayesPrism jointly infers cell-type fractions and cell-type-specific gene expression from bulk RNA-seq using hierarchical Bayesian Gibbs sampling, and InstaPrism accelerates this model by replacing Gibbs sampling with a deterministic fixed-point approximation. However, both reference implementations are written in R, lack GPU support, materialize large sample-by-gene-by-state allocation tensors, and sit outside the Python scverse ecosystem.\\
 \textbf{Results:} We developed \texttt{scprism}, a Python package unifying BayesPrism Gibbs sampling, independent-Poisson approximate Gibbs sampling, InstaPrism fixed-point inference, reference updating, and tumor-program embedding on Numba CPU and PyTorch/Triton GPU backends, with direct \texttt{AnnData} I/O. On 169 TCGA glioblastoma (TCGA-GBM) tumors ($16{,}145$ genes, 73 cell states), \texttt{scprism} reproduces R BayesPrism (Pearson $r = 1.000000$, maximum absolute difference $\max|\Delta| = 3.6\times 10^{-4}$) and R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ on CPU; $2.8\times 10^{-7}$ on CUDA). End-to-end TCGA-GBM runs finish in 0.11--8.22\,s within 77--170\,MB of GPU memory, $446\times$ faster than 8-core R BayesPrism (3,669.9\,s) for exact GPU Gibbs and $49\times$/$324\times$ faster than R InstaPrism (34.66\,s) on 8-thread CPU/GPU. Fixed-point tumor-mode deconvolution scales to 5,000 samples in 0.95\,s on GPU.\\
-\textbf{Availability and implementation:} Source code is available under \texttt{GPL-3.0-or-later} at \url{https://github.com/adamyhe/scprism}.\\
+\textbf{Availability and implementation:} \texttt{scprism} is installable from PyPI (\texttt{pip install scprism}; GPU support via \texttt{pip install "scprism[torch]"}) with \texttt{GPL-3.0-or-later} source code at \url{https://github.com/adamyhe/scprism}.\\
 \textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
 \textbf{Supplementary information:} Supplementary data are provided alongside this preprint.}
 
@@ -126,7 +126,7 @@ No competing interest is declared.
 No external grant funding was received for this work.
 
 \section{Data availability}
-\texttt{scprism} and the portable benchmark suite (\texttt{benchmarks/\allowbreak paper/}) are released under the GNU General Public License v3.0 or later (\texttt{GPL-3.0-or-later}) at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. benchmark \citep{Brennan2013-gbm, Yuan2018-bt, Chu2022-yx}.
+\texttt{scprism} (v0.1.0) is available on PyPI (\url{https://pypi.org/project/scprism/}; \texttt{pip install scprism} or \texttt{pip install "scprism[torch]"}) and released with its portable benchmark suite (\texttt{benchmarks/\allowbreak paper/}) under the GNU General Public License v3.0 or later (\texttt{GPL-3.0-or-later}) at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. benchmark \citep{Brennan2013-gbm, Yuan2018-bt, Chu2022-yx}.
 
 \section{Author contributions statement}
 A.Y.H. conceived the project, implemented \texttt{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript.
