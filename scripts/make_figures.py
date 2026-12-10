@@ -729,7 +729,7 @@ def make_figS2(results_dir: Path, out_dir: Path) -> None:
     ax_at.set_yticklabels([r[0] for r in ab_rows], fontsize=6.0)
     ax_at.set_xlabel("Time (s)")
     for i, r in enumerate(ab_rows):
-        ax_at.text(r[1] * 1.16, i, f"{r[1]:.2f} s", va="center", ha="left", fontsize=5.7, color=C["ink"])
+        ax_at.text(r[1] * 1.16, i, f"{r[1] + 1e-9:.2f} s", va="center", ha="left", fontsize=5.7, color=C["ink"])
 
     ax_av.barh(ya, [r[2] for r in ab_rows], height=0.54, color=[r[3] for r in ab_rows])
     ax_av.set_xlim(0, 440)
