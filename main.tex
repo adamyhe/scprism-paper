@@ -56,13 +56,13 @@
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
 \abstract{\fontseries{m}\selectfont
-\textbf{Motivation:} Bayesian deconvolution methods such as BayesPrism jointly estimate cell-type fractions and sample-specific expression from bulk RNA-seq, while InstaPrism accelerates point estimation via deterministic fixed-point iteration. However, existing R implementations materialize large $(N, G, K)$ allocation tensors, lack GPU acceleration, and sit outside the Python single-cell ecosystem.\\
+\textbf{Motivation:} Bayesian deconvolution methods such as BayesPrism jointly estimate cell-type fractions and sample-specific expression from bulk RNA-seq, while InstaPrism accelerates point estimation via deterministic fixed-point iteration. However, existing R implementations materialize large $(N, G, K)$ allocation tensors, lack GPU acceleration, and sit outside the Python scverse single-cell ecosystem.\\
 \textbf{Results:} We introduce \code{scprism}, a native Python package unifying BayesPrism Gibbs sampling, independent-Poisson approximate Gibbs sampling, InstaPrism deterministic deconvolution, MAP/MLE reference updating, and conditional-EM tumor embedding across Numba CPU and PyTorch/Triton GPU backends with optional \code{AnnData} wrappers. On 169 TCGA glioblastoma tumors ($16{,}145$ genes, 73 cell states), \code{scprism} matches R BayesPrism ($\max|\Delta| = 3.6\times 10^{-4}$, $r = 1.000000$) and R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ CPU; $2.8\times 10^{-7}$ CUDA) in 0.11--8.22\,s within 77--170\,MB of VRAM, and scales tumor-mode deconvolution to 5,000 bulk samples in 0.95\,s.\\
 \textbf{Availability and implementation:} MIT-licensed source code at \url{https://github.com/adamyhe/scprism}.\\
 \textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
 \textbf{Supplementary information:} Supplementary data are provided alongside this preprint.}
 
-\keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, AnnData}
+\keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, scverse, AnnData}
 
 \maketitle
 
@@ -70,11 +70,11 @@
 
 Bulk RNA sequencing (RNA-seq) remains the primary transcriptomic assay across clinical cohorts where single-cell RNA-seq (scRNA-seq) is impractical. \citet{Chu2022-yx} introduced BayesPrism, a hierarchical Bayesian model that uses an scRNA-seq cell-state reference to jointly infer cell-type fractions and expression, update shared non-malignant and per-patient malignant reference profiles via maximum \emph{a posteriori} (MAP) and maximum-likelihood (MLE) estimation, and optionally learn low-rank malignant gene programs via conditional expectation--maximization (EM). \citet{Hu2024-ks} later introduced InstaPrism, replacing initial Gibbs sampling with a deterministic fixed-point iteration.
 
-Both reference packages are written in R, lack GPU support, allocate large $(N, G, K_{\mathrm{state}})$ intermediate tensors that limit scaling to multi-thousand-sample bulk cohorts or hundred-thousand-cell scRNA-seq atlases, and require cross-language serialization when paired with Python workflows centered on \code{AnnData} \citep{Virshup2024-ad}. We developed \code{scprism}, a self-contained Python package that unifies both models across Numba-compiled CPU and PyTorch/Triton GPU backends while preserving exact numerical parity with the R implementations.
+Both reference packages are written in R, lack GPU support, allocate large $(N, G, K_{\mathrm{state}})$ intermediate tensors that limit scaling to multi-thousand-sample bulk cohorts or hundred-thousand-cell scRNA-seq atlases, and require cross-language serialization when paired with Python workflows built on the scverse ecosystem and \code{AnnData} \citep{Virshup2023-scv, Virshup2024-ad}. We developed \code{scprism}, a self-contained Python package that unifies both models across Numba-compiled CPU and PyTorch/Triton GPU backends while preserving exact numerical parity with the R implementations.
 
 \section{Implementation}
 
-\code{scprism} provides a Python API mirroring BayesPrism (\code{new\_prism}, \code{run\_prism}, \code{learn\_embedding}, \code{get\_fraction}, \code{get\_exp}, \code{get\_exp\_stat}) plus optional \code{AnnData} wrappers (\code{new\_prism\_from\_adata}, \code{scprism\_to\_adata}) with zero mandatory single-cell framework dependencies. A swappable backend protocol supports \code{method=\allowbreak"bayesprism"} (exact-multinomial or independent-Poisson Gibbs) and \code{method=\allowbreak"instaprism"} (deterministic fixed point) on CPU (NumPy/Numba; \citealp{Lam2015-nb}) and GPU (PyTorch/Triton on NVIDIA CUDA, plus Apple MPS for deterministic inference; \citealp{Paszke2019-sm, Tillet2019-tr}). Four systems optimizations drive speed and low memory usage (Fig.~\ref{fig:overview}a; Supplementary Methods):
+\code{scprism} provides a Python API mirroring BayesPrism (\code{new\_prism}, \code{run\_prism}, \code{learn\_embedding}, \code{get\_fraction}, \code{get\_exp}, \code{get\_exp\_stat}) plus optional \code{AnnData} wrappers (\code{new\_prism\_from\_adata}, \code{scprism\_to\_adata}) for scverse interoperability with zero mandatory single-cell framework dependencies. A swappable backend protocol supports \code{method=\allowbreak"bayesprism"} (exact-multinomial or independent-Poisson Gibbs) and \code{method=\allowbreak"instaprism"} (deterministic fixed point) on CPU (NumPy/Numba; \citealp{Lam2015-nb}) and GPU (PyTorch/Triton on NVIDIA CUDA, plus Apple MPS for deterministic inference; \citealp{Paszke2019-sm, Tillet2019-tr}). Four systems optimizations drive speed and low memory usage (Fig.~\ref{fig:overview}a; Supplementary Methods):
 
 \begin{figure*}[t]
 \centering
