@@ -974,7 +974,7 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
     b4_by_lbl = {r["label"]: r for r in b4["rows"]}
     lines = [
         r"\begin{table*}[t]",
-        r"\caption{Deconvolution and tumor-embedding benchmarks on TCGA-GBM ($N=169$, $G=16{,}145$, $K=73$ cell states, $C=6$ cell types) using an AMD Ryzen 7 9800X3D CPU and NVIDIA RTX 5080 GPU. Wall times are medians across timed replicates after warm-up; GPU memory is peak allocated CUDA VRAM; CPU memory is peak RSS. Reference parity reports $\max|\Delta|$ against R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}",
+        r"\caption{TCGA-GBM deconvolution ($N=169$, $G=16{,}145$, $K=73$, $C=6$) and 20-cycle tumor embedding ($K=5$) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Times are medians after warm-up; parity is $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}",
         r"\centering",
         r"\footnotesize",
         r"\begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}",

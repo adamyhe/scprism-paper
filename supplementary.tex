@@ -1,8 +1,34 @@
 \documentclass[namedate,webpdf,modern,large]{oup-authoring-template}
 \onecolumn
 
+\usepackage{microtype}
 \graphicspath{{fig/}}
 \newcommand{\societylogo}{}
+\raggedbottom
+\emergencystretch=2em
+
+\let\origunderscore\_
+\renewcommand{\_}{\origunderscore\allowbreak}
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+
+\makeatletter
+\def\ps@headings{%
+  \def\@evenhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+    {\sffamilyfontbold{\selectfont\thepage}}\hfill\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}%
+    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+  \def\@oddhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+    {\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}\hfill{\sffamilyfontbold{\thepage}}}%
+    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+  \def\titlemark##1{\markboth{##1}{##1}}%
+}
+\def\ps@opening{%
+  \def\@oddhead{\raisebox{-6mm}[0pt][0pt]{\hbox to \textwidth{%
+    \parbox{0.85\textwidth}{\raggedright\sffamily\fontsize{7.5bp}{10bp}\selectfont%
+      \textit{\@journaltitle}\ (\@pubyear)\ifx\@appnotes\@empty\else\ --- \textbf{\@appnotes}\fi}\hfill}}}%
+  \def\@evenhead{\@oddhead}%
+}
+\makeatother
+\pagestyle{headings}
 
 \renewcommand{\thefigure}{S\arabic{figure}}
 \renewcommand{\thetable}{S\arabic{table}}
@@ -10,11 +36,11 @@
 
 \begin{document}
 
-\journaltitle{Bioinformatics}
-\DOI{Supplementary Data}
+\journaltitle{Preprint}
+\DOI{}
 \copyrightyear{2026}
 \pubyear{2026}
-\access{Supplementary Data}
+\access{}
 \appnotes{Supplementary Data}
 
 \firstpage{1}
@@ -27,37 +53,33 @@
 
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
-\abstract{Supplementary Methods describing the statistical workflow, fused Triton GPU Gibbs kernels, deterministic CUDA-graphed fixed-point solvers, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, together with Supplementary Figures S1--S4.}
+\abstract{\fontseries{m}\selectfont Supplementary Methods detailing the statistical workflow, fused Triton GPU Gibbs kernels, CUDA-graphed fixed-point solvers, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, followed by Supplementary Figures S1--S4.}
 
 \maketitle
 
 \section{Supplementary Methods}
 
-\subsection{Model formulation and pipeline stages}
+\subsection{Model formulation and workflow}
 
-\texttt{scprism} implements the two-stage BayesPrism hierarchical model \citep{Chu2022-yx} and the InstaPrism deterministic fixed-point variant \citep{Hu2024-ks}. Given an scRNA-seq reference collapsed into $K$ cell-state expression profiles $\phi \in \mathbb{R}_+^{K \times G}$ (row-normalized with minimum floor $\text{pseudo\_min} = 10^{-8}$) and bulk counts $X \in \mathbb{R}_+^{N \times G}$, stage~1 infers cell-state fractions $\theta^{(0)} \in \Delta_K^N$ and latent gene-by-state allocations $Z \in \mathbb{R}_+^{N \times G \times K}$, then merges states into $C$ cell types. Stage~2 updates the reference from cell-type sufficient statistics $Z_{gt} = \sum_{n=1}^N Z_{ngt}$ (and in tumor mode, per-sample malignant allocations $Z_{ng,\mathrm{mal}}$): malignant profiles are updated per patient by maximum likelihood ($\psi_{\mathrm{mal}, n} = \text{norm\_to\_one}(Z_{ng,\mathrm{mal}})$), while shared non-malignant profiles $\psi_{\mathrm{env}}$ are updated via MAP optimization with a log-normal prior ($\sigma = 2.0$) or optional MLE optimization. Stage~3 runs a theta-only final pass using the updated reference (in tumor mode, the factored reference $[\psi_{\mathrm{mal},n}; \psi_{\mathrm{env}}]$) to produce final fractions $\theta_f$ and posterior coefficients of variation $\theta_{\mathrm{cv}}$. Optional tumor-program embedding (\texttt{learn\_embedding}) freezes non-malignant fractions $\theta_{\mathrm{env}}$ and alternates conditional E-steps over $K_{\mathrm{prog}}$ malignant programs with MAP M-steps updating shared program profiles $\eta \in \mathbb{R}_+^{K_{\mathrm{prog}} \times G}$, returning program weights $\omega$ whose rows sum to each sample's inferred tumor fraction.
+\code{scprism} implements the two-stage BayesPrism hierarchical model \citep{Chu2022-yx} and the InstaPrism deterministic fixed-point variant \citep{Hu2024-ks}. Given an scRNA-seq reference collapsed into $K$ cell-state expression profiles $\phi \in \mathbb{R}_+^{K \times G}$ (row-normalized with floor $\text{pseudo\_min} = 10^{-8}$) and bulk counts $X \in \mathbb{R}_+^{N \times G}$, stage~1 infers cell-state fractions $\theta^{(0)} \in \Delta_K^N$ and latent allocations $Z \in \mathbb{R}_+^{N \times G \times K}$, then merges states into $C$ cell types. Stage~2 updates the reference from cell-type sufficient statistics $Z_{gt} = \sum_{n=1}^N Z_{ngt}$ (and in tumor mode, per-sample malignant counts $Z_{ng,\mathrm{mal}}$): malignant profiles are updated per sample by MLE ($\psi_{\mathrm{mal}, n} = \text{norm\_to\_one}(Z_{ng,\mathrm{mal}})$), while shared non-malignant profiles $\psi_{\mathrm{env}}$ are updated via MAP optimization under a log-normal prior ($\sigma = 2.0$) or optional MLE. Stage~3 runs a theta-only final pass over the updated reference ($[\psi_{\mathrm{mal},n}; \psi_{\mathrm{env}}]$ in tumor mode) to estimate final fractions $\theta_f$ and posterior coefficients of variation $\theta_{\mathrm{cv}}$. Optional tumor-program embedding (\code{learn\_embedding}) freezes $\theta_{\mathrm{env}}$ and alternates conditional E-steps over $K_{\mathrm{prog}}$ malignant programs with MAP M-steps updating shared profiles $\eta \in \mathbb{R}_+^{K_{\mathrm{prog}} \times G}$, returning weights $\omega$ whose rows sum to each sample's tumor mass.
 
 \subsection{Fused Triton GPU Gibbs kernels}
 
-In \texttt{TorchGibbsBackend} (auto-dispatched on NVIDIA CUDA compute capability $\ge 7.0$, \texttt{float32}, \texttt{compile=False}), each Gibbs $Z$-sampling iteration executes a single Triton kernel launch (\texttt{triton\_gibbs\_z}) with one 32-lane warp per CTA (\texttt{BLOCK\_G=32}, \texttt{num\_warps=1}), eliminating cross-warp barriers and reducing worst-case tail latency across rejection loops. For shared references, denominators $\sum_k \theta_{nk}\phi_{kg}$ are precomputed once per iteration via exact \texttt{float32} cuBLAS GEMM (disabled if TF32 is active).
+In \code{TorchGibbsBackend} (auto-dispatched on NVIDIA CUDA compute capability $\ge 7.0$, \code{float32}, \code{compile=False}), each Gibbs $Z$-sampling iteration executes a single Triton kernel (\code{triton\_gibbs\_z}) with one 32-lane warp per CTA (\code{BLOCK\_G=32}, \code{num\_warps=1}), avoiding cross-warp barriers and reducing rejection-loop tail latency. For shared references, denominators $\sum_k \theta_{nk}\phi_{kg}$ are precomputed once per sweep via exact \code{float32} cuBLAS GEMM (TF32 disabled).
 
-In exact-multinomial mode, categories are drawn sequentially via conditional binomials using H\"ormann's BTRS \citep{Hormann1993-btrs} for $np \ge 10$ and geometric-waiting-time inversion for $np < 10$, evaluating logarithms, divisions, and square roots via IEEE-rounded \texttt{libdevice.log}, \texttt{libdevice.log1p}, \texttt{tl.div\_rn}, and \texttt{tl.sqrt\_rn} to prevent precision bias at large bulk counts ($X_{ng} > 10^6$). For $K > 8$, categories are visited in descending $\theta_{nk}$ order so remaining counts exhaust early. In independent-Poisson mode, each rate $\lambda_{ngk} = X_{ng}\theta_{nk}\phi_{kg}/\sum_j \theta_{nj}\phi_{jg}$ is sampled via Knuth's algorithm ($\lambda < 10$) or H\"ormann's PTRS \citep{Hormann1993-ptrs} ($\lambda \ge 10$). To avoid consumer-GPU \texttt{float64} \texttt{lgamma} stalls, the PTRS slow-path log-PMF $-\lambda + k\ln\lambda - \ln(k!)$ is evaluated in pure \texttt{float32} using Stirling's series with exact tail lookup for $k < 10$ and a cancellation-free 6-term Taylor series in $t = (k + 1 - \lambda)/\lambda$ for $|t| < 0.15$, maintaining $<10^{-4}$ log-PMF accuracy up to $\lambda = 10^7$. Both kernels use Philox-4x32-7 \citep{Salmon2011-px} (\texttt{n\_rounds=7}), skip zero-count genes and zero-sum atomics, reduce block counts in exact \texttt{int64} before \texttt{float64} atomic accumulation into $Z_{nk}$, and accumulate retained draws directly into coalesced $(N, C, G)$ \texttt{float64} cell-type buffers (or $(K, G)$ on device for \texttt{learn\_embedding}).
+In exact-multinomial mode, categories are sampled sequentially via conditional binomials using H\"ormann's BTRS \citep{Hormann1993-btrs} ($np \ge 10$) and geometric inversion ($np < 10$) with IEEE-rounded \code{libdevice.log}, \code{libdevice.log1p}, \code{tl.div\_rn}, and \code{tl.sqrt\_rn} to prevent bias at $X_{ng} > 10^6$; for $K > 8$, categories are visited in descending $\theta_{nk}$ order so counts exhaust early. In Poisson mode, rates $\lambda_{ngk} = X_{ng}\theta_{nk}\phi_{kg}/\sum_j \theta_{nj}\phi_{jg}$ are sampled via Knuth's algorithm ($\lambda < 10$) or H\"ormann's PTRS \citep{Hormann1993-ptrs} ($\lambda \ge 10$). To avoid consumer-GPU \code{float64} \code{lgamma} stalls, the PTRS slow-path log-PMF is evaluated in pure \code{float32} using Stirling's series with exact lookup for $k < 10$ and a cancellation-free 6-term Taylor series in $t = (k + 1 - \lambda)/\lambda$ for $|t| < 0.15$ ($<10^{-4}$ log-PMF error up to $\lambda = 10^7$). Both kernels use Philox-4x32-7 \citep{Salmon2011-px}, skip zero counts and zero-sum atomics, reduce block counts in exact \code{int64} before \code{float64} atomic accumulation into $Z_{nk}$, and accumulate retained draws directly into coalesced $(N, C, G)$ \code{float64} cell-type buffers (or $(K, G)$ on device for \code{learn\_embedding}).
 
-After each $Z$ step, a fused Triton kernel (\texttt{triton\_dirichlet\_step}, one CTA per sample for $K \le 1024$) reads and resets $Z_{nk}$, draws \texttt{float64} Marsaglia--Tsang \citep{Marsaglia2000-ga} Gamma variates with a cancellation-free Taylor series for $0.5 x^2 + d(1 - v + \ln v)$ and log-space $a < 1$ boosting (avoiding PyTorch's CUDA stall at $\alpha = 10^{-8}$), normalizes $\theta$ (supporting both unconditional and conditional fixed-mask updates), accumulates retained moments, and computes stable descending category orderings in registers via bitcast \texttt{tl.sort}. At chain completion, $(N, C, G)$ accumulators are divided in place and copied to preallocated host arrays in 32\,MB slices without allocating temporary cast or transpose buffers on GPU or host.
+After each $Z$ sweep, a fused Triton kernel (\code{triton\_dirichlet\_step}, one CTA per sample for $K \le 1024$) reads and resets $Z_{nk}$, draws \code{float64} Marsaglia--Tsang \citep{Marsaglia2000-ga} Gamma variates with a cancellation-free Taylor series and log-space $a < 1$ boosting (avoiding PyTorch's CUDA stall at $\alpha = 10^{-8}$), normalizes $\theta$ (unconditional or conditional), updates retained moments, and computes stable descending orderings via bitcast \code{tl.sort}. On chain completion, $(N, C, G)$ accumulators are divided in place and copied to preallocated host arrays in 32\,MB slices.
 
-\subsection{Deterministic InstaPrism and factored tumor kernels}
+\subsection{Deterministic InstaPrism, MAP/MLE updates, and sparse preprocessing}
 
-CPU \texttt{InstaPrismBackend} executes dense shared-reference fixed-point iterations as batched two-GEMM updates with BLAS threads bounded via \texttt{threadpoolctl}, while sparse CSR mixtures and tumor-mode final passes use per-sample Numba kernels (compacting nonzero genes and contiguous $\psi_{\mathrm{env}}^\top$ in tumor mode). GPU \texttt{TorchInstaPrismBackend} captures blocks of \texttt{check\_every} fixed-point iterations into NVIDIA CUDA graphs with exact first-iteration convergence freezing, caches host-staged $X$ tensors across pipeline stages via double-buffered pinned memory, and computes $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ via factored two-GEMM reductions with in-place scaling. For large tumor cohorts ($N \ge 500$), a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) reads $\psi_{\mathrm{mal}}$ and shared $\psi_{\mathrm{env}}$ directly with per-sample positive offsets so no $(N, C, G)$ reference tensor is ever materialized.
+CPU \code{InstaPrismBackend} runs dense shared-reference fixed-point iterations as batched two-GEMM updates with BLAS threads bounded via \code{threadpoolctl}, while sparse CSR mixtures and tumor-mode final passes use per-sample Numba kernels. GPU \code{TorchInstaPrismBackend} captures fixed-point blocks in CUDA graphs with exact first-iteration convergence freezing, caches host-staged $X$ tensors via pinned memory, computes $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ via factored two-GEMM reductions, and dispatches a factored Triton kernel (\code{triton\_fused\_z\_tumor}) at $N \ge 500$ so no $(N, C, G)$ reference tensor is materialized.
 
-\subsection{SIMD MAP/MLE reference updating and sparse preprocessing}
-
-Reference MAP and MLE updates run Dai--Yuan conjugate gradient \citep{Dai1999-cg} inside Numba-compiled cores (\texttt{\_rcgminu\_map\_nb} and \texttt{\_rcgminu\_mle\_nb}) parallelized across cell types via \texttt{prange}. Function evaluations cache unnormalized softmax weights so accepted-point gradients require zero \texttt{exp} calls, and \texttt{exp} is evaluated via branchless Cody--Waite range reduction with a degree-13 polynomial ($<1$\,ULP in \texttt{float64}) for LLVM SIMD vectorization. When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} threading layer to prevent OpenMP runtime conflicts and keep multi-threaded reference updates active during GPU runs.
-
-During ingestion (\texttt{new\_prism}), sparse CSR scRNA-seq references are collapsed directly from their native numeric dtype (\texttt{float32}, \texttt{int32}, or \texttt{float64}) into \texttt{float64} $(K, G)$ via a single-pass Numba kernel before gene intersection, and bulk outlier filtering is fused with gene alignment into a single column slice. Marker-gene statistics (\texttt{get\_exp\_stat}) exploit the identity $\log_2(0 + c) - \log_2(c) = 0$ to compute exact per-state means and sample variances over stored CSR nonzeros via Welford's online algorithm combined with implicit zeros via Chan's parallel variance formula, avoiding $(M, G)$ densification.
+Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types via \code{prange}, caching unnormalized softmax weights and evaluating \code{exp} via branchless Cody--Waite range reduction with a degree-13 polynomial ($<1$\,ULP in \code{float64}). When PyTorch is importable, \code{scprism} selects Numba's \code{workqueue} layer to prevent OpenMP conflicts. During \code{new\_prism}, sparse CSR references collapse directly from native \code{float32}/\code{int32} buffers via a single-pass Numba kernel, and \code{get\_exp\_stat} combines Welford online variance over stored nonzeros with Chan's implicit-zero formula to avoid $(M, G)$ densification.
 
 \subsection{Benchmarking protocol}
 
-All benchmarks were executed via the portable suite in \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 cores / 16 threads, 64\,GB RAM) and NVIDIA GeForce RTX~5080 (16\,GB VRAM, CUDA 12.8, PyTorch 2.10, Triton 3.6, Numba 0.68). Head-to-head TCGA-GBM runs isolate each backend in a clean subprocess so peak host RSS (\texttt{ru\_maxrss}), Python peak allocations (\texttt{tracemalloc}), and peak CUDA VRAM (\texttt{max\_memory\_allocated}) are uncontaminated; reported timings are medians of three timed repeats after warm-up (one repeat for 20-cycle GPU Gibbs embedding). Scaling benchmarks construct cohorts up to $N=5{,}000$ by tiling TCGA-GBM bulk mixtures with independent Poisson resampling and sparse scRNA-seq references up to $M=250{,}000$ cells at 5\% density. Ground-truth benchmarks simulate $N=100$ bulk tumors ($G=5{,}000$, $C=6$) from Dirichlet fractions with patient-specific log-normal malignant log-fold changes ($\sigma=0.8$).
+Benchmarks were run via \code{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 cores, 64\,GB RAM) and NVIDIA RTX~5080 (16\,GB VRAM, CUDA 12.8, PyTorch 2.10, Triton 3.6, Numba 0.68). TCGA-GBM backends ran in isolated subprocesses to separate RSS, Python \code{tracemalloc}, and CUDA \code{max\_memory\_allocated}; timings are medians of three repeats after warm-up (one repeat for 20-cycle GPU Gibbs embedding). Scaling cohorts ($N \le 5{,}000$) tile TCGA-GBM with independent Poisson resampling, sparse references scale to $M=250{,}000$ cells at 5\% density, and ground-truth simulations draw $N=100$ tumors ($G=5{,}000$, $C=6$) with patient-specific log-normal malignant log-fold changes ($\sigma=0.8$).
 
 \clearpage
 \section{Supplementary Figures}
@@ -65,42 +87,41 @@ All benchmarks were executed via the portable suite in \texttt{benchmarks/paper/
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{figS1_parity_calibration.pdf}
-\caption{\textbf{Numerical parity with R reference implementations, ground-truth recovery, and posterior uncertainty calibration.}
-\textbf{a}, Distribution of absolute differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ across $1{,}014$ estimates on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: maximum) comparing CPU \texttt{float64} and CUDA \texttt{float32} InstaPrism against R InstaPrism initial cell-type fractions ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact and Poisson CUDA BayesPrism against R BayesPrism final fractions ($\max|\Delta| = 3.6\times 10^{-4}$ and $2.3\times 10^{-4}$).
-\textbf{b}, Final $\theta$ RMSE against known ground truth across three simulated bulk cohorts ($N=100$, $G=5{,}000$, $C=6$): balanced non-tumor (500K reads/sample), heterogeneous patient-specific tumor (500K reads), and low-depth heterogeneous tumor (50K reads).
-\textbf{c}, Calibration of Exact Triton CUDA Gibbs posterior standard deviation ($\theta \cdot \mathrm{CV}$) against true estimation error $|\hat{\theta} - \theta_{\mathrm{true}}|$ in the 500K-read (Spearman $\rho = 0.49$) and 50K-read ($\rho = 0.56$) heterogeneous tumor regimes; curves connect quantile medians and dashed line indicates $y=x$.}
+\caption{\textbf{Reference parity, ground-truth accuracy, and uncertainty calibration.}
+\textbf{a}, Absolute differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: IQR; bar: median; point: max) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CUDA BayesPrism vs. R BayesPrism ($3.6\times 10^{-4}$ and $2.3\times 10^{-4}$).
+\textbf{b}, Final $\theta$ RMSE across three simulated cohorts ($N=100$, $G=5{,}000$).
+\textbf{c}, Exact Gibbs posterior SD ($\theta \cdot \mathrm{CV}$) vs. $|\hat{\theta} - \theta_{\mathrm{true}}|$ at 500K ($\rho = 0.49$) and 50K ($\rho = 0.56$) reads; curves link quantile medians and dashed line shows $y=x$.}
 \label{fig:S1}
 \end{figure}
 
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{figS2_kernels_ablations.pdf}
-\caption{\textbf{Triton kernel fusion, CPU threading, MAP optimizer budget, and tumor-mode overhead.}
-\textbf{a}, Controlled GPU Gibbs ablation ($N=25$, $G=16{,}145$, $K=73$, 1,000 chain iterations): fused Triton accelerates exact-multinomial Gibbs $26.2\times$ ($28.96$\,s to $1.10$\,s) with $5.7\times$ less peak VRAM ($287$ to $51$\,MB) and Poisson Gibbs $8.2\times$ ($7.05$\,s to $0.86$\,s) with $6.8\times$ less VRAM ($344$ to $51$\,MB).
-\textbf{b}, Multi-threaded scaling of CPU \texttt{InstaPrismBackend} total and reference-update wall time from 1 to 8 threads on TCGA-GBM ($3.9\times$ speedup from $2.63$\,s to $0.68$\,s).
-\textbf{c}, Trade-off comparing default \texttt{opt\_max\_iter=500} ($0.71$\,s) against R BayesPrism's $100{,}000$-iteration ceiling ($3.04$\,s; $4.3\times$ faster with $\max|\Delta\theta_f| = 2.2\times 10^{-4}$).
-\textbf{d}, Tumor-mode versus non-tumor-mode deconvolution runtime at $N=169$ and $N=1{,}000$ samples on 8-thread CPU and CUDA InstaPrism.}
+\caption{\textbf{Kernel fusion, CPU threading, optimizer budget, and tumor-mode ablations.}
+\textbf{a}, Eager PyTorch vs. fused Triton GPU Gibbs ($N=25$, $G=16{,}145$, $K=73$, 1,000 iterations): $26.2\times$ faster / $5.7\times$ less VRAM (Exact) and $8.2\times$ faster / $6.8\times$ less VRAM (Poisson).
+\textbf{b}, CPU InstaPrism scaling from 1 to 8 threads on TCGA-GBM ($2.63 \to 0.68$\,s).
+\textbf{c}, Default \code{opt\_max\_iter=500} (0.71\,s) vs. $100{,}000$ (3.04\,s; $\max|\Delta\theta_f| = 2.2\times 10^{-4}$).
+\textbf{d}, Tumor vs. non-tumor runtime at $N=169$ and $N=1{,}000$.}
 \label{fig:S2}
 \end{figure}
 
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{figS3_memory_ingestion.pdf}
-\caption{\textbf{Host memory efficiency, on-demand expression reconstruction, and sparse scRNA-seq collapse.}
-\textbf{a}, Peak Python host memory (\texttt{tracemalloc}) during TCGA-GBM initial inference with default \texttt{keep\_cell\_state\_z=False} versus \texttt{True} across CPU InstaPrism ($38\times$ reduction), CUDA InstaPrism ($35\times$), and CUDA Exact BayesPrism ($13\times$).
-\textbf{b}, Wall-clock time for batched on-demand cell-type $Z$ reconstruction (\texttt{rebuild\_cell\_type\_z}) of 1, 2, 3, or all 6 cell types ($32$\,ms) compared with looping \texttt{get\_exp} across all 6 types ($477$\,ms; $15\times$ faster).
-\textbf{c}, Wall time (top) and peak Python RAM (bottom) for \texttt{new\_prism} sparse CSR reference ingestion from $M=1{,}000$ to $250{,}000$ cells ($G=20{,}000$ genes, 5\% density, $K=73$ states), completing $250{,}000$ cells in $1.00$\,s and $83.1$\,MB.}
+\caption{\textbf{Host memory footprint, on-demand $Z$ rebuild, and sparse scRNA-seq collapse.}
+\textbf{a}, Peak Python RAM (\code{tracemalloc}) on TCGA-GBM with \code{keep\_cell\_state\_z=False} vs. \code{True} ($13$--$38\times$ savings).
+\textbf{b}, Batched \code{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \code{get\_exp} loop (477\,ms).
+\textbf{c}, Sparse CSR \code{new\_prism} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, 5\% density; 1.00\,s, 83\,MB).}
 \label{fig:S3}
 \end{figure}
 
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{figS4_tumor_embedding.pdf}
-\caption{\textbf{Conditional-EM tumor-program embedding runtime, convergence, and concordance.}
-\textbf{a}, Wall-clock time for 20-cycle conditional-EM tumor embedding ($K=5$ malignant programs, $N=169$ TCGA-GBM tumors) split into E-step and MAP M-step; peak GPU VRAM is 61\,MB (InstaPrism CUDA) and 49\,MB (Exact and Poisson CUDA Gibbs).
-\textbf{b}, Relative change in negative ELBO across 20 EM cycles for Exact Triton CUDA Gibbs.
-\textbf{c}, Inferred malignant program weights $\omega$ ($169 \times 5$) from CUDA InstaPrism versus Exact Triton CUDA Gibbs ($r = 0.99992$, $\text{RMSE} = 2.28\times 10^{-3}$).
-\textbf{d}, Inferred program weights $\omega$ from Poisson Triton CUDA Gibbs versus Exact Triton CUDA Gibbs ($r = 1.00000$, $\text{RMSE} = 4.63\times 10^{-5}$).}
+\caption{\textbf{Conditional-EM tumor-program embedding ($K=5$, $N=169$, 20 cycles).}
+\textbf{a}, Wall time split into E-step and MAP M-step (61\,MB VRAM InstaPrism CUDA; 49\,MB Exact/Poisson CUDA).
+\textbf{b}, Relative negative ELBO trajectory for Exact Triton CUDA Gibbs.
+\textbf{c--d}, Program weights $\omega$ ($169 \times 5$) vs. Exact Gibbs for CUDA InstaPrism ($r = 0.99992$) and Poisson Gibbs ($r = 1.00000$).}
 \label{fig:S4}
 \end{figure}
 

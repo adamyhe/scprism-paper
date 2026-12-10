@@ -1,16 +1,44 @@
 \documentclass[namedate,webpdf,modern,large]{oup-authoring-template}
 
+\usepackage{microtype}
 \graphicspath{{fig/}}
 \newcommand{\societylogo}{}
+\raggedbottom
+\emergencystretch=2em
+
+% Allow clean line breaks after underscores in narrow two-column code identifiers
+\let\origunderscore\_
+\renewcommand{\_}{\origunderscore\allowbreak}
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+
+% Clean generic preprint headers (no empty "Volume , Issue " or grey journal-logo box)
+\makeatletter
+\def\ps@headings{%
+  \def\@evenhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+    {\sffamilyfontbold{\selectfont\thepage}}\hfill\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}%
+    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+  \def\@oddhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+    {\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}\hfill{\sffamilyfontbold{\thepage}}}%
+    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+  \def\titlemark##1{\markboth{##1}{##1}}%
+}
+\def\ps@opening{%
+  \def\@oddhead{\raisebox{-6mm}[0pt][0pt]{\hbox to \textwidth{%
+    \parbox{0.85\textwidth}{\raggedright\sffamily\fontsize{7.5bp}{10bp}\selectfont%
+      \textit{\@journaltitle}\ (\@pubyear)\ifx\@appnotes\@empty\else\ --- \textbf{\@appnotes}\fi}\hfill}}}%
+  \def\@evenhead{\@oddhead}%
+}
+\makeatother
+\pagestyle{headings}
 
 \begin{document}
 
-\journaltitle{Bioinformatics}
-\DOI{DOI HERE}
+\journaltitle{Preprint}
+\DOI{}
 \copyrightyear{2026}
 \pubyear{2026}
-\access{Advance Access Publication Date: Day Month Year}
-\appnotes{Application Note}
+\access{}
+\appnotes{Technical Note}
 
 \firstpage{1}
 
@@ -24,78 +52,80 @@
 
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
-\received{Date}{0}{Year}
-\revised{Date}{0}{Year}
-\accepted{Date}{0}{Year}
-
-\abstract{
-\textbf{Motivation:} Bayesian cell-type deconvolution methods such as BayesPrism jointly estimate cell-type fractions and sample-specific expression profiles from bulk RNA sequencing, while deterministic variants such as InstaPrism accelerate point estimation. However, existing reference implementations are written in R, materialize large intermediate $(N, G, K)$ allocation tensors, lack GPU acceleration, and sit outside the Python single-cell ecosystem.\\
-\textbf{Results:} We present \texttt{scprism}, a native Python package unifying BayesPrism Gibbs sampling, independent-Poisson approximate Gibbs sampling, InstaPrism deterministic deconvolution, MAP/MLE reference updating, and conditional-EM tumor-program embedding behind a swappable Numba CPU and PyTorch/Triton GPU backend protocol with optional \texttt{AnnData} wrappers. On 169 TCGA glioblastoma tumors ($16{,}145$ genes, 73 cell states), \texttt{scprism} matches R BayesPrism ($\max|\Delta| = 3.6\times 10^{-4}$, $r = 1.000000$) and R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ on CPU; $2.8\times 10^{-7}$ on CUDA) while running end-to-end in 0.11--8.22\,s within 77--170\,MB of GPU VRAM, and scales tumor-mode deconvolution to 5,000 bulk samples in 0.95\,s.\\
-\textbf{Availability and implementation:} \texttt{scprism} is open-source (MIT license) at \url{https://github.com/adamyhe/scprism}.\\
+\abstract{\fontseries{m}\selectfont
+\textbf{Motivation:} Bayesian deconvolution methods such as BayesPrism jointly estimate cell-type fractions and sample-specific expression from bulk RNA-seq, while InstaPrism accelerates point estimation via deterministic fixed-point iteration. However, existing R implementations materialize large $(N, G, K)$ allocation tensors, lack GPU acceleration, and sit outside the Python single-cell ecosystem.\\
+\textbf{Results:} We introduce \code{scprism}, a native Python package unifying BayesPrism Gibbs sampling, independent-Poisson approximate Gibbs sampling, InstaPrism deterministic deconvolution, MAP/MLE reference updating, and conditional-EM tumor embedding across Numba CPU and PyTorch/Triton GPU backends with optional \code{AnnData} wrappers. On 169 TCGA glioblastoma tumors ($16{,}145$ genes, 73 cell states), \code{scprism} matches R BayesPrism ($\max|\Delta| = 3.6\times 10^{-4}$, $r = 1.000000$) and R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ CPU; $2.8\times 10^{-7}$ CUDA) in 0.11--8.22\,s within 77--170\,MB of VRAM, and scales tumor-mode deconvolution to 5,000 bulk samples in 0.95\,s.\\
+\textbf{Availability and implementation:} MIT-licensed source code at \url{https://github.com/adamyhe/scprism}.\\
 \textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
-\textbf{Supplementary information:} Supplementary data are available at \textit{Bioinformatics} online.}
+\textbf{Supplementary information:} Supplementary data are provided alongside this preprint.}
 
-\keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, AnnData, single-cell reference}
+\keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, AnnData}
 
 \maketitle
 
 \section{Introduction}
 
-Bulk RNA sequencing (RNA-seq) remains the primary assay across large clinical cohorts, where single-cell RNA-seq (scRNA-seq) is costly or impractical. \citet{Chu2022-yx} introduced BayesPrism, a hierarchical Bayesian model that uses an scRNA-seq cell-state reference to jointly infer cell-type composition and cell-type-specific expression, update shared non-malignant and per-patient malignant reference profiles via maximum \emph{a posteriori} (MAP) and maximum-likelihood (MLE) estimation, and optionally learn low-rank malignant gene programs via conditional expectation--maximization (EM). \citet{Hu2024-ks} later introduced InstaPrism, replacing initial Gibbs sampling with a fast deterministic fixed-point iteration.
+Bulk RNA sequencing (RNA-seq) remains the primary transcriptomic assay across clinical cohorts where single-cell RNA-seq (scRNA-seq) is impractical. \citet{Chu2022-yx} introduced BayesPrism, a hierarchical Bayesian model that uses an scRNA-seq cell-state reference to jointly infer cell-type fractions and expression, update shared non-malignant and per-patient malignant reference profiles via maximum \emph{a posteriori} (MAP) and maximum-likelihood (MLE) estimation, and optionally learn low-rank malignant gene programs via conditional expectation--maximization (EM). \citet{Hu2024-ks} later introduced InstaPrism, replacing initial Gibbs sampling with a deterministic fixed-point iteration.
 
-Despite widespread adoption, both reference packages are implemented in R, do not exploit GPU hardware, allocate large $(N, G, K_{\mathrm{state}})$ intermediate tensors that limit scaling to multi-thousand-sample bulk cohorts or hundred-thousand-cell scRNA-seq atlases, and require cross-language serialization when paired with Python single-cell workflows centered on \texttt{AnnData} \citep{Virshup2024-ad}. To address these bottlenecks, we developed \texttt{scprism}, a self-contained Python implementation that unifies both statistical frameworks across Numba-compiled CPU and PyTorch/Triton GPU backends while preserving exact numerical parity with the published R implementations.
+Both reference packages are written in R, lack GPU support, allocate large $(N, G, K_{\mathrm{state}})$ intermediate tensors that limit scaling to multi-thousand-sample bulk cohorts or hundred-thousand-cell scRNA-seq atlases, and require cross-language serialization when paired with Python workflows centered on \code{AnnData} \citep{Virshup2024-ad}. We developed \code{scprism}, a self-contained Python package that unifies both models across Numba-compiled CPU and PyTorch/Triton GPU backends while preserving exact numerical parity with the R implementations.
 
 \section{Implementation}
 
-\texttt{scprism} exposes a concise Python API mirroring BayesPrism (\texttt{new\_prism}, \texttt{run\_prism}, \texttt{learn\_embedding}, \texttt{get\_fraction}, \texttt{get\_exp}, \texttt{get\_exp\_stat}) together with optional \texttt{AnnData} wrappers (\texttt{new\_prism\_from\_adata}, \texttt{scprism\_to\_adata}) that keep core NumPy/SciPy workflows free of mandatory single-cell framework dependencies. All inference engines conform to a shared backend protocol supporting \texttt{method="bayesprism"} (exact-multinomial or independent-Poisson Gibbs sampling) and \texttt{method="instaprism"} (deterministic fixed-point inference) across CPU (\texttt{numpy}/Numba; \citealp{Lam2015-nb}) and GPU (\texttt{torch}/Triton on NVIDIA CUDA, plus Apple MPS for deterministic inference; \citealp{Paszke2019-sm, Tillet2019-tr}).
+\code{scprism} provides a Python API mirroring BayesPrism (\code{new\_prism}, \code{run\_prism}, \code{learn\_embedding}, \code{get\_fraction}, \code{get\_exp}, \code{get\_exp\_stat}) plus optional \code{AnnData} wrappers (\code{new\_prism\_from\_adata}, \code{scprism\_to\_adata}) with zero mandatory single-cell framework dependencies. A swappable backend protocol supports \code{method=\allowbreak"bayesprism"} (exact-multinomial or independent-Poisson Gibbs) and \code{method=\allowbreak"instaprism"} (deterministic fixed point) on CPU (NumPy/Numba; \citealp{Lam2015-nb}) and GPU (PyTorch/Triton on NVIDIA CUDA, plus Apple MPS for deterministic inference; \citealp{Paszke2019-sm, Tillet2019-tr}). Four systems optimizations drive speed and low memory usage (Fig.~\ref{fig:overview}a; Supplementary Methods):
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig1_scprism_overview.pdf}
-\caption{\textbf{Architecture, reference parity, runtime, and scaling of \texttt{scprism}.}
-\textbf{a}, Tensor-flow architecture. Sparse CSR scRNA-seq matrices ($R_{M \times G}$) collapse directly into cell-state profiles ($\phi_{K \times G}$) without copying sparse data buffers. Both deterministic InstaPrism (batched BLAS GEMM on CPU; CUDA-graphed fixed-point iterations on GPU) and stochastic BayesPrism (fused Triton exact-multinomial or Poisson Gibbs with fused Gamma/Dirichlet updates) bypass the full $(N, G, K)$ cell-state allocation tensor and reduce directly to cell-type sufficient statistics ($Z_{gt}$, $Z_{ng,\mathrm{mal}}$). Reference updating estimates shared non-malignant profiles ($\psi_{\mathrm{env}}$) via SIMD Numba Dai--Yuan CG MAP optimization and per-sample malignant profiles ($\psi_{\mathrm{mal}}$) by MLE, feeding a factored tumor-mode final pass ($\theta_f$, $\theta_{\mathrm{cv}}$) and optional conditional-EM tumor embedding ($\eta$, $\omega$).
-\textbf{b}, Final cell-type fraction concordance on TCGA-GBM ($N=169$ bulk tumors, $G=16{,}145$ aligned genes, $K=73$ cell states, $C=6$ cell types; $1{,}014$ estimates) between \texttt{scprism} Exact Triton CUDA Gibbs and R BayesPrism ($r = 1.000000$, $\text{RMSE} = 3.8\times 10^{-5}$, $\max|\Delta| = 3.6\times 10^{-4}$).
-\textbf{c}, End-to-end TCGA-GBM wall-clock runtime split by stage (initial inference, reference update, final tumor-mode pass; median of three repeats after warm-up on AMD Ryzen~7~9800X3D + NVIDIA RTX~5080). Peak GPU VRAM is 77.1\,MB for InstaPrism CUDA (IP CUDA) and 169.5\,MB for Exact and Poisson BayesPrism CUDA (BP Exact, BP Poisson).
-\textbf{d}, Tumor-mode cohort scaling ($G=16{,}145$, $K=73$, $C=6$) from $N=10$ to $N=5{,}000$ bulk samples: IP CUDA completes $N=5{,}000$ samples in 0.95\,s (301\,MB VRAM; $18.8\times$ faster than 8-thread CPU at 17.93\,s), while BP Exact and BP Poisson complete $N=1{,}000$ in 48.4\,s (286\,MB VRAM) and $N=500$ in 19.1\,s (286\,MB VRAM).}
+\caption{\textbf{Architecture, parity, runtime, and scaling of \code{scprism}.}
+\textbf{a}, Tensor-flow pipeline: sparse CSR scRNA-seq matrices ($R_{M \times G}$) collapse directly to state profiles ($\phi_{K \times G}$); InstaPrism and fused Triton BayesPrism bypass the $(N, G, K)$ tensor and reduce directly to sufficient statistics ($Z_{gt}$, $Z_{ng,\mathrm{mal}}$), feeding SIMD MAP ($\psi_{\mathrm{env}}$) and MLE ($\psi_{\mathrm{mal}}$) updates, a factored final pass ($\theta_f$, $\theta_{\mathrm{cv}}$), and optional conditional-EM embedding ($\eta$, $\omega$).
+\textbf{b}, Final $\theta_f$ concordance on TCGA-GBM ($N=169$, $G=16{,}145$, $K=73$, $C=6$) between \code{scprism} Exact CUDA Gibbs and R BayesPrism ($r = 1.000000$, $\max|\Delta| = 3.6\times 10^{-4}$).
+\textbf{c}, TCGA-GBM median wall time by stage (Ryzen~7~9800X3D + RTX~5080); peak VRAM is 77\,MB (IP CUDA) and 170\,MB (BP Exact/Poisson).
+\textbf{d}, Tumor-mode cohort scaling ($N=10\text{--}5{,}000$): IP CUDA finishes $N=5{,}000$ in 0.95\,s (301\,MB VRAM; $18.8\times$ vs. 8-thread CPU); BP Exact finishes $N=1{,}000$ in 48.4\,s (286\,MB VRAM).}
 \label{fig:overview}
 \end{figure*}
 
-Four systems-level optimizations drive \texttt{scprism}'s speed and low memory footprint (Fig.~\ref{fig:overview}a; algorithmic details in Supplementary Methods):
+\paragraph{Eliminating $(N, G, K)$ tensors.}
+Standard BayesPrism materializes an $(N, G, K_{\mathrm{state}})$ count tensor (1.52\,GB on TCGA-GBM) solely to sum it into cell types, whereas reference updating needs only gene-by-type totals $Z_{gt}$ and malignant counts $Z_{ng,\mathrm{mal}}$. \code{scprism} reduces directly to these sufficient statistics via factored two-GEMM products (InstaPrism) or on-device coalesced cell-type accumulators copied to host in 32\,MB slices (BayesPrism). Per-type expression matrices remain available via \code{get\_exp} (returning cached $Z_{ng,\mathrm{mal}}$ for tumor cells) or batched on-demand reconstruction (\code{rebuild\_cell\_type\_z}).
 
-\begin{enumerate}
-\item \textbf{Eliminating $(N, G, K)$ intermediate tensors.} Standard BayesPrism materializes an $(N, G, K_{\mathrm{state}})$ expected-count tensor (1.52\,GB on TCGA-GBM) only to sum it across states into cell types, whereas reference updating requires only gene-by-type totals $Z_{gt}$ and per-sample malignant counts $Z_{ng,\mathrm{mal}}$. \texttt{scprism} computes these sufficient statistics directly via factored two-GEMM reductions (InstaPrism) or on-device coalesced cell-type accumulators transferred in 32\,MB host slices (BayesPrism). Per-type expression matrices remain accessible via \texttt{get\_exp} (returning cached $Z_{ng,\mathrm{mal}}$ for tumor cells) or batched on-demand reconstruction (\texttt{rebuild\_cell\_type\_z}).
-\item \textbf{Fused Triton GPU Gibbs kernels.} On NVIDIA CUDA (compute capability $\ge 7.0$), each Gibbs sweep executes a single one-warp-per-block Triton kernel for either exact-multinomial (H\"ormann BTRS + geometric inversion; \citealp{Hormann1993-btrs}) or independent-Poisson (Knuth + cancellation-free \texttt{float32} Stirling PTRS; \citealp{Hormann1993-ptrs}) allocation using Philox-4x32-7 \citep{Salmon2011-px}, followed by a fused Triton \texttt{float64} Marsaglia--Tsang \citep{Marsaglia2000-ga} Gamma/Dirichlet kernel that resets accumulators, records retained moments, and computes descending category orderings in registers.
-\item \textbf{CUDA-graphed deterministic passes and factored tumor updates.} GPU InstaPrism captures fixed-point blocks into CUDA graphs with exact first-iteration convergence freezing, caches staged bulk matrices across stages, and uses a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) for $N \ge 500$ tumor cohorts so no $(N, C, G)$ reference tensor is ever materialized. CPU InstaPrism runs batched BLAS GEMMs with bounded thread pools and compacted-nonzero Numba kernels in tumor mode.
-\item \textbf{SIMD MAP/MLE updating and zero-densification sparse ingestion.} Reference updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types using a branchless Cody--Waite SIMD \texttt{exp} and Numba's \texttt{workqueue} threading layer (preventing OpenMP contention with PyTorch). During \texttt{new\_prism}, sparse CSR scRNA-seq references collapse directly from native \texttt{float32}/\texttt{int32} buffers without copying, and \texttt{get\_exp\_stat} computes exact Welch $t$-statistics over CSR nonzeros via Welford/Chan updates.
-\end{enumerate}
+\paragraph{Fused Triton GPU Gibbs kernels.}
+On NVIDIA CUDA (compute capability $\ge 7.0$), each Gibbs sweep runs a single one-warp-per-block Triton kernel for exact-multinomial (H\"ormann BTRS + geometric inversion; \citealp{Hormann1993-btrs}) or independent-Poisson (Knuth + cancellation-free \code{float32} Stirling PTRS; \citealp{Hormann1993-ptrs}) allocation using Philox-4x32-7 \citep{Salmon2011-px}, paired with a fused Triton \code{float64} Marsaglia--Tsang \citep{Marsaglia2000-ga} Gamma/Dirichlet kernel that resets accumulators, updates moments, and computes descending category orderings in registers.
+
+\paragraph{CUDA-graphed deterministic and factored tumor passes.}
+GPU InstaPrism captures fixed-point blocks in CUDA graphs with exact first-iteration convergence freezing, caches staged bulk matrices across stages, and dispatches a factored Triton kernel (\code{triton\_fused\_z\_tumor}) at $N \ge 500$ so no $(N, C, G)$ reference tensor is materialized. CPU InstaPrism uses batched BLAS GEMMs with bounded thread pools and compacted-nonzero Numba kernels in tumor mode.
+
+\paragraph{SIMD reference updating and zero-densification sparse ingestion.}
+MAP/MLE updates run Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types with a branchless Cody--Waite SIMD \code{exp} and Numba's \code{workqueue} layer (avoiding OpenMP contention with PyTorch). During \code{new\_prism}, sparse CSR scRNA-seq matrices collapse directly from native \code{float32}/\code{int32} buffers without copying, and \code{get\_exp\_stat} computes exact Welch $t$-statistics over CSR nonzeros via Welford/Chan updates.
 
 \input{tables/table1_summary.tex}
 
 \section{Results}
 
-We evaluated \texttt{scprism} on the 169-sample TCGA glioblastoma (TCGA-GBM) benchmark \citep{Brennan2013-gbm, Chu2022-yx} paired with the \citet{Yuan2018-bt} scRNA-seq reference ($G=16{,}145$ genes, $K=73$ states, $C=6$ types, tumor mode with \texttt{key="tumor"}) using an AMD Ryzen~7~9800X3D (8 cores) and NVIDIA RTX~5080 (16\,GB VRAM).
+We benchmarked \code{scprism} on the 169-sample TCGA glioblastoma (TCGA-GBM) cohort \citep{Brennan2013-gbm, Chu2022-yx} with the \citet{Yuan2018-bt} scRNA-seq reference ($G=16{,}145$, $K=73$ states, $C=6$ types, tumor mode) on an AMD Ryzen~7~9800X3D (8 cores) and NVIDIA RTX~5080 (16\,GB VRAM).
 
-\textbf{Reference parity and uncertainty calibration.} Across all $1{,}014$ sample-by-cell-type estimates, \texttt{scprism} Exact Triton CUDA Gibbs reproduces R BayesPrism final fractions to Pearson $r = 1.000000$, $\text{RMSE} = 3.8\times 10^{-5}$, and $\max|\Delta| = 3.6\times 10^{-4}$ (Fig.~\ref{fig:overview}b and Table~\ref{tab:summary}), with Poisson Triton Gibbs matching to $\max|\Delta| = 2.3\times 10^{-4}$. CPU \texttt{float64} InstaPrism reproduces R InstaPrism initial cell-type fractions to machine precision ($\max|\Delta| = 2.7\times 10^{-14}$), and CUDA \texttt{float32} InstaPrism agrees to $\max|\Delta| = 2.8\times 10^{-7}$ (Supplementary Fig.~S1a). On simulated ground-truth cohorts ($N=100$, $G=5{,}000$), all backends achieve $r = 0.9997$ (non-tumor 500K reads), $0.9984$ (heterogeneous tumor 500K reads), and $0.9909$ (low-depth 50K reads; Supplementary Fig.~S1b), while Gibbs posterior standard deviations ($\theta \cdot \mathrm{CV}$) correlate positively with true estimation error (Spearman $\rho = 0.49$ and $0.56$; Supplementary Fig.~S1c), highlighting the value of fast GPU Gibbs alongside deterministic point estimates.
+\paragraph{Reference parity and calibration.}
+Across all $1{,}014$ estimates, \code{scprism} Exact Triton CUDA Gibbs matches R BayesPrism final fractions to $r = 1.000000$, $\text{RMSE} = 3.8\times 10^{-5}$, and $\max|\Delta| = 3.6\times 10^{-4}$ (Fig.~\ref{fig:overview}b; Table~\ref{tab:summary}), with Poisson Triton Gibbs matching to $\max|\Delta| = 2.3\times 10^{-4}$. CPU \code{float64} InstaPrism reproduces R InstaPrism initial cell-type fractions to machine precision ($\max|\Delta| = 2.7\times 10^{-14}$), and CUDA \code{float32} agrees to $2.8\times 10^{-7}$ (Supplementary Fig.~S1a). On simulated cohorts ($N=100$, $G=5{,}000$), all backends achieve $r = 0.9997$ (non-tumor 500K reads), $0.9984$ (heterogeneous tumor 500K), and $0.9909$ (low-depth 50K; Supplementary Fig.~S1b), while Gibbs posterior SDs ($\theta \cdot \mathrm{CV}$) track true error (Spearman $\rho = 0.49$ and $0.56$; Supplementary Fig.~S1c), motivating fast GPU Gibbs alongside point estimates.
 
-\textbf{Runtime, kernel ablations, and cohort scaling.} On full TCGA-GBM, end-to-end tumor-mode deconvolution finishes in 0.107\,s (77\,MB VRAM) with CUDA InstaPrism, 0.710\,s (776\,MB RSS; $3.7\times$ over 1 thread) with 8-thread CPU InstaPrism, 6.48\,s (170\,MB VRAM) with CUDA Poisson Gibbs, and 8.22\,s (170\,MB VRAM) with CUDA Exact Gibbs, with MAP/MLE reference updating requiring only 38--46\,ms (Fig.~\ref{fig:overview}c and Table~\ref{tab:summary}). In a controlled $N=25, K=73$ ablation, fused Triton kernels accelerate GPU exact Gibbs $26.2\times$ with $5.7\times$ less VRAM (28.96\,s / 287\,MB vs 1.10\,s / 51\,MB) and Poisson Gibbs $8.2\times$ with $6.8\times$ less VRAM (7.05\,s / 344\,MB vs 0.86\,s / 51\,MB; Supplementary Fig.~S2a). Default \texttt{opt\_max\_iter=500} cuts CPU runtime $4.3\times$ vs $100{,}000$ iterations with $\max|\Delta\theta_f| = 2.2\times 10^{-4}$ (Supplementary Fig.~S2b--d). Scaling bulk cohorts to $N=5{,}000$ tumors completes in 0.95\,s (301\,MB VRAM) on CUDA InstaPrism ($18.8\times$ faster than 8-thread CPU at 17.93\,s), while exact GPU Gibbs scales linearly to $N=1{,}000$ tumors in 48.4\,s within 286\,MB VRAM (Fig.~\ref{fig:overview}d).
+\paragraph{Runtime, ablations, and cohort scaling.}
+End-to-end TCGA-GBM tumor-mode deconvolution takes 0.107\,s (77\,MB VRAM) with CUDA InstaPrism, 0.710\,s (776\,MB RSS; $3.7\times$ vs. 1 thread) with 8-thread CPU InstaPrism, 6.48\,s (170\,MB VRAM) with CUDA Poisson Gibbs, and 8.22\,s (170\,MB VRAM) with CUDA Exact Gibbs, with reference updating taking 38--46\,ms (Fig.~\ref{fig:overview}c; Table~\ref{tab:summary}). In a controlled $N=25, K=73$ ablation, fused Triton speeds up GPU exact Gibbs $26.2\times$ with $5.7\times$ less VRAM (28.96\,s / 287\,MB vs. 1.10\,s / 51\,MB) and Poisson Gibbs $8.2\times$ with $6.8\times$ less VRAM (7.05\,s / 344\,MB vs. 0.86\,s / 51\,MB; Supplementary Fig.~S2a). Default \code{opt\_max\_iter=500} accelerates CPU runs $4.3\times$ vs. $100{,}000$ iterations with $\max|\Delta\theta_f| = 2.2\times 10^{-4}$ (Supplementary Fig.~S2b--d). Scaling to $N=5{,}000$ tumors finishes in 0.95\,s (301\,MB VRAM) on CUDA InstaPrism ($18.8\times$ faster than 8-thread CPU at 17.93\,s), while exact GPU Gibbs scales linearly to $N=1{,}000$ tumors in 48.4\,s within 286\,MB VRAM (Fig.~\ref{fig:overview}d).
 
-\textbf{Memory footprint, sparse ingestion, and tumor embedding.} Bypassing cell-state $Z$ materialization cuts Python peak host RAM $13$--$38\times$ ($1{,}645$\,MB to 43--125\,MB; Supplementary Fig.~S3a), while batched on-demand reconstruction recovers all six cell-type expression matrices in 32\,ms vs 477\,ms for per-type loops (Supplementary Fig.~S3b). Sparse CSR scRNA-seq references of $250{,}000$ cells $\times 20{,}000$ genes collapse in 1.00\,s and 83\,MB peak Python RAM (Supplementary Fig.~S3c), and sparse \texttt{get\_exp\_stat} runs in 28\,MB vs $\sim 9.6$\,GB if densified ($20{,}000\times 20{,}000$ cells). Finally, 20-cycle conditional-EM tumor embedding ($K=5$ programs, $N=169$) finishes in 1.07\,s (61\,MB VRAM) with CUDA InstaPrism, 2.99\,s with 8-thread CPU InstaPrism, 27.3\,s with CUDA Poisson Gibbs, and 37.1\,s (49\,MB VRAM) with CUDA Exact Gibbs, achieving $\omega$ correlation $r = 0.99992$ between deterministic and exact Gibbs solutions (Table~\ref{tab:summary} and Supplementary Fig.~S4).
+\paragraph{Host memory, sparse ingestion, and tumor embedding.}
+Bypassing cell-state $Z$ cuts peak Python RAM $13$--$38\times$ ($1{,}645$\,MB to 43--125\,MB; Supplementary Fig.~S3a), while batched reconstruction recovers all six cell-type matrices in 32\,ms vs. 477\,ms for per-type loops (Supplementary Fig.~S3b). Sparse CSR references of $250{,}000 \times 20{,}000$ cells collapse in 1.00\,s and 83\,MB RAM (Supplementary Fig.~S3c), and sparse \code{get\_exp\_stat} uses 28\,MB vs. $\sim 9.6$\,GB if densified ($20{,}000 \times 20{,}000$ cells). Finally, 20-cycle conditional-EM tumor embedding ($K=5$, $N=169$) runs in 1.07\,s (61\,MB VRAM) on CUDA InstaPrism, 2.99\,s on 8-thread CPU, 27.3\,s on CUDA Poisson Gibbs, and 37.1\,s (49\,MB VRAM) on CUDA Exact Gibbs, with $\omega$ correlation $r = 0.99992$ between deterministic and exact Gibbs embeddings (Table~\ref{tab:summary}; Supplementary Fig.~S4).
 
 \section{Conclusion}
 
-\texttt{scprism} delivers faithful, memory-efficient Bayesian and deterministic bulk RNA-seq deconvolution natively in Python, reducing full TCGA-cohort runs from minutes to sub-second deterministic or single-digit-second GPU Gibbs inference while remaining under 301\,MB of VRAM even at 5,000 samples.
+\code{scprism} brings faithful, memory-efficient Bayesian and deterministic deconvolution natively into Python, completing full TCGA cohorts in sub-second deterministic or single-digit-second GPU Gibbs runs while staying under 301\,MB of VRAM at 5,000 samples.
 
 \section{Competing interests}
 No competing interest is declared.
 
 \section{Funding}
-Funding information to be added upon submission.
+Funding information to be added.
 
 \section{Data availability}
-\texttt{scprism} and the portable benchmark suite (\texttt{benchmarks/paper/}) are available under the MIT license at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. BayesPrism benchmark \citep{Brennan2013-gbm, Yuan2018-bt, Chu2022-yx}.
+\code{scprism} and the portable benchmark suite (\code{benchmarks/\allowbreak paper/}) are MIT-licensed at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. benchmark \citep{Brennan2013-gbm, Yuan2018-bt, Chu2022-yx}.
 
 \section{Author contributions statement}
-A.Y.H. conceived the project, implemented \texttt{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript.
+A.Y.H. conceived the project, implemented \code{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript.
 
 \section{Acknowledgments}
 Coding agents assisted with software engineering, kernel optimization, test generation, and manuscript drafting under direct human supervision, algorithmic review, and empirical validation against reference R implementations and ground-truth simulations.
