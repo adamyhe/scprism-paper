@@ -1,186 +1,106 @@
-\documentclass{article}
+\documentclass[namedate,webpdf,modern,large]{oup-authoring-template}
 
-% if you need to pass options to natbib, use, e.g.:
-%     \PassOptionsToPackage{numbers, compress}{natbib}
-% before loading neurips_2024
-
-
-\PassOptionsToPackage{numbers, compress}{natbib}
-%\usepackage[backend=bibtex,style=nature]{biblatex}
-\bibliographystyle{naturemag}
-\usepackage[preprint]{mlcb_2026}
-
-\usepackage{hyphenat}
-\usepackage[utf8]{inputenc} % allow utf-8 input
-\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
-\usepackage[colorlinks,allcolors=black]{hyperref}       % hyperlinks
-\usepackage{url}            % simple URL typesetting
-\usepackage{booktabs}       % professional-quality tables
-\usepackage{amsmath}
-\usepackage{amsfonts}       % blackboard math symbols
-\usepackage{nicefrac}       % compact symbols for 1/2, etc.
-\usepackage{microtype}      % microtypography
-\usepackage{xcolor}         % colors
-\usepackage[italic]{mathastext}
-\usepackage{graphicx}
 \graphicspath{{fig/}}
-\usepackage{caption}
-%\usepackage{xurl}
-
-\title{scprism: GPU-accelerated Bayesian deconvolution of spatial and bulk transcriptomics}
-
-\author{
-  Adam Y. He\textsuperscript{1} \\
-  \textsuperscript{1}Department of Genetics, Stanford University \\
-  \texttt{ayhe@stanford.edu} \\
-}
+\newcommand{\societylogo}{}
 
 \begin{document}
 
+\journaltitle{Bioinformatics}
+\DOI{DOI HERE}
+\copyrightyear{2026}
+\pubyear{2026}
+\access{Advance Access Publication Date: Day Month Year}
+\appnotes{Application Note}
+
+\firstpage{1}
+
+\subtitle{Gene expression}
+
+\title[scprism]{scprism: a scalable, GPU-accelerated Python package for Bayesian cell type and gene expression deconvolution}
+
+\author[1,$\ast$]{Adam Y. He}
+
+\address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University}, \orgaddress{\city{Stanford}, \state{CA}, \country{USA}}}
+
+\corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
+
+\received{Date}{0}{Year}
+\revised{Date}{0}{Year}
+\accepted{Date}{0}{Year}
+
+\abstract{
+\textbf{Motivation:} Bayesian cell-type deconvolution methods such as BayesPrism jointly estimate cell-type fractions and sample-specific expression profiles from bulk RNA sequencing, while deterministic variants such as InstaPrism accelerate point estimation. However, existing reference implementations are written in R, materialize large intermediate $(N, G, K)$ allocation tensors, lack GPU acceleration, and sit outside the Python single-cell ecosystem.\\
+\textbf{Results:} We present \texttt{scprism}, a native Python package unifying BayesPrism Gibbs sampling, independent-Poisson approximate Gibbs sampling, InstaPrism deterministic deconvolution, MAP/MLE reference updating, and conditional-EM tumor-program embedding behind a swappable Numba CPU and PyTorch/Triton GPU backend protocol with optional \texttt{AnnData} wrappers. On 169 TCGA glioblastoma tumors ($16{,}145$ genes, 73 cell states), \texttt{scprism} matches R BayesPrism ($\max|\Delta| = 3.6\times 10^{-4}$, $r = 1.000000$) and R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ on CPU; $2.8\times 10^{-7}$ on CUDA) while running end-to-end in 0.11--8.22\,s within 77--170\,MB of GPU VRAM, and scales tumor-mode deconvolution to 5,000 bulk samples in 0.95\,s.\\
+\textbf{Availability and implementation:} \texttt{scprism} is open-source (MIT license) at \url{https://github.com/adamyhe/scprism}.\\
+\textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
+\textbf{Supplementary information:} Supplementary data are available at \textit{Bioinformatics} online.}
+
+\keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, AnnData, single-cell reference}
+
 \maketitle
 
-% NMETH BRIEF COMMUNICATION
-%Abstract – up to 70 words, unreferenced.
-%Main text – 1,200 words (up to 1600 words with editorial discretion), including abstract, references and figure legends.
-%The main text should not contain sections nor subheadings. 
-%Display items – maximum 2 figures and/or tables (up to 3 items with editorial discretion).
-%Online Methods section should be included and should contain subheadings.
-%References – as a guideline, we typically recommend up to 20. 
+\section{Introduction}
 
-\begin{abstract}
-%Bidirectional transcription initiation is a key marker of active enhancers and promoters in mammals. Accordingly, in recent years there has been significant interest in building sequence-to-initiation models to decode the sequence basis of initiation. However, past efforts have focused on only a handful of human cell lines due to limited availability of high quality transcription initiation profiling datasets. Here, we describe an atlas of efficient and interpretable deep learning models trained on over 200 transcription initiation profiling experiments representing all major human organs. We show that our models accurately predict and decode the sequence determinants of transcription initiation across diverse cellular contexts. %We anticipate that our models will enable many downstream applications such as variant scoring, regulatory syntax investigation, and sequence design.
+Bulk RNA sequencing (RNA-seq) remains the primary assay across large clinical cohorts, where single-cell RNA-seq (scRNA-seq) is costly or impractical. \citet{Chu2022-yx} introduced BayesPrism, a hierarchical Bayesian model that uses an scRNA-seq cell-state reference to jointly infer cell-type composition and cell-type-specific expression, update shared non-malignant and per-patient malignant reference profiles via maximum \emph{a posteriori} (MAP) and maximum-likelihood (MLE) estimation, and optionally learn low-rank malignant gene programs via conditional expectation--maximization (EM). \citet{Hu2024-ks} later introduced InstaPrism, replacing initial Gibbs sampling with a fast deterministic fixed-point iteration.
 
-Transcription initiation is a key marker of active enhancers and promoters. Here we describe an atlas of efficient and interpretable deep learning models trained on over 200 transcription initiation profiling experiments representing all major human organs and many cancer types. We show that our models accurately predict initiation patterns from local DNA sequence and decode their sequence determinants across diverse cellular contexts.
-\end{abstract}
+Despite widespread adoption, both reference packages are implemented in R, do not exploit GPU hardware, allocate large $(N, G, K_{\mathrm{state}})$ intermediate tensors that limit scaling to multi-thousand-sample bulk cohorts or hundred-thousand-cell scRNA-seq atlases, and require cross-language serialization when paired with Python single-cell workflows centered on \texttt{AnnData} \citep{Virshup2024-ad}. To address these bottlenecks, we developed \texttt{scprism}, a self-contained Python implementation that unifies both statistical frameworks across Numba-compiled CPU and PyTorch/Triton GPU backends while preserving exact numerical parity with the published R implementations.
 
-\section*{Main}\label{main}
+\section{Implementation}
 
-THIS IS THE INTRO
+\texttt{scprism} exposes a concise Python API mirroring BayesPrism (\texttt{new\_prism}, \texttt{run\_prism}, \texttt{learn\_embedding}, \texttt{get\_fraction}, \texttt{get\_exp}, \texttt{get\_exp\_stat}) together with optional \texttt{AnnData} wrappers (\texttt{new\_prism\_from\_adata}, \texttt{scprism\_to\_adata}) that keep core NumPy/SciPy workflows free of mandatory single-cell framework dependencies. All inference engines conform to a shared backend protocol supporting \texttt{method="bayesprism"} (exact-multinomial or independent-Poisson Gibbs sampling) and \texttt{method="instaprism"} (deterministic fixed-point inference) across CPU (\texttt{numpy}/Numba; \citealp{Lam2015-nb}) and GPU (\texttt{torch}/Triton on NVIDIA CUDA, plus Apple MPS for deterministic inference; \citealp{Paszke2019-sm, Tillet2019-tr}).
 
-\begin{figure}
+\begin{figure*}[t]
 \centering
-\includegraphics[width=6.5in]{fig/procap-atlas-01.pdf}
-\caption{
-\textbf{Repertoire of motifs driving TSS positioning and strength.} 
-\textbf{a.} Overview of PRO-cap model atlas training and interpretation workflow. 
-\textbf{b.} Counts prediction performance. Top, distribution of per-model Pearson correlations between predicted and observed log counts in peak regions per model (mean across seven folds). Bottom, predicted versus observed log counts for neurons.
-\textbf{c.} Top, distribution of median Jensen-Shannon distance between observed and predicted profiles in peak regions per model (mean across seven folds). Bottom, cumulative distribution of neuron profile prediction distances, with replicate and average-profile baselines. 
-\textbf{d.} Atlas-wide model quality control and \emph{post-hoc} filtering criteria. Grey markers denote manually flagged or special-case libraries, including perturbation (triangle), uncapped (square), and faulty (cross) samples. All other libraries are colored by read depth (red = fewer than 10 million, yellow = 10 to 20 million, blue = more than 20 million).
-\textbf{e.} Example of the \textit{NEUROD1} promoter in neurons, showing observed and predicted PRO-cap coverage, DeepLIFT scores, and annotated motif instances. Coverage tracks are clipped at 200 reads; clipped values are annotated in italics.
-}
-\label{fig:1}
-\end{figure}
+\includegraphics[width=\textwidth]{fig1_scprism_overview.pdf}
+\caption{\textbf{Architecture, reference parity, runtime, and scaling of \texttt{scprism}.}
+\textbf{a}, Tensor-flow architecture. Sparse CSR scRNA-seq matrices ($R_{M \times G}$) collapse directly into cell-state profiles ($\phi_{K \times G}$) without copying sparse data buffers. Both deterministic InstaPrism (batched BLAS GEMM on CPU; CUDA-graphed fixed-point iterations on GPU) and stochastic BayesPrism (fused Triton exact-multinomial or Poisson Gibbs with fused Gamma/Dirichlet updates) bypass the full $(N, G, K)$ cell-state allocation tensor and reduce directly to cell-type sufficient statistics ($Z_{gt}$, $Z_{ng,\mathrm{mal}}$). Reference updating estimates shared non-malignant profiles ($\psi_{\mathrm{env}}$) via SIMD Numba Dai--Yuan CG MAP optimization and per-sample malignant profiles ($\psi_{\mathrm{mal}}$) by MLE, feeding a factored tumor-mode final pass ($\theta_f$, $\theta_{\mathrm{cv}}$) and optional conditional-EM tumor embedding ($\eta$, $\omega$).
+\textbf{b}, Final cell-type fraction concordance on TCGA-GBM ($N=169$ bulk tumors, $G=16{,}145$ aligned genes, $K=73$ cell states, $C=6$ cell types; $1{,}014$ estimates) between \texttt{scprism} Exact Triton CUDA Gibbs and R BayesPrism ($r = 1.000000$, $\text{RMSE} = 3.8\times 10^{-5}$, $\max|\Delta| = 3.6\times 10^{-4}$).
+\textbf{c}, End-to-end TCGA-GBM wall-clock runtime split by stage (initial inference, reference update, final tumor-mode pass; median of three repeats after warm-up on AMD Ryzen~7~9800X3D + NVIDIA RTX~5080). Peak GPU VRAM is 77.1\,MB for InstaPrism CUDA (IP CUDA) and 169.5\,MB for Exact and Poisson BayesPrism CUDA (BP Exact, BP Poisson).
+\textbf{d}, Tumor-mode cohort scaling ($G=16{,}145$, $K=73$, $C=6$) from $N=10$ to $N=5{,}000$ bulk samples: IP CUDA completes $N=5{,}000$ samples in 0.95\,s (301\,MB VRAM; $18.8\times$ faster than 8-thread CPU at 17.93\,s), while BP Exact and BP Poisson complete $N=1{,}000$ in 48.4\,s (286\,MB VRAM) and $N=500$ in 19.1\,s (286\,MB VRAM).}
+\label{fig:overview}
+\end{figure*}
 
+Four systems-level optimizations drive \texttt{scprism}'s speed and low memory footprint (Fig.~\ref{fig:overview}a; algorithmic details in Supplementary Methods):
 
-\section*{Methods}\label{methods}
+\begin{enumerate}
+\item \textbf{Eliminating $(N, G, K)$ intermediate tensors.} Standard BayesPrism materializes an $(N, G, K_{\mathrm{state}})$ expected-count tensor (1.52\,GB on TCGA-GBM) only to sum it across states into cell types, whereas reference updating requires only gene-by-type totals $Z_{gt}$ and per-sample malignant counts $Z_{ng,\mathrm{mal}}$. \texttt{scprism} computes these sufficient statistics directly via factored two-GEMM reductions (InstaPrism) or on-device coalesced cell-type accumulators transferred in 32\,MB host slices (BayesPrism). Per-type expression matrices remain accessible via \texttt{get\_exp} (returning cached $Z_{ng,\mathrm{mal}}$ for tumor cells) or batched on-demand reconstruction (\texttt{rebuild\_cell\_type\_z}).
+\item \textbf{Fused Triton GPU Gibbs kernels.} On NVIDIA CUDA (compute capability $\ge 7.0$), each Gibbs sweep executes a single one-warp-per-block Triton kernel for either exact-multinomial (H\"ormann BTRS + geometric inversion; \citealp{Hormann1993-btrs}) or independent-Poisson (Knuth + cancellation-free \texttt{float32} Stirling PTRS; \citealp{Hormann1993-ptrs}) allocation using Philox-4x32-7 \citep{Salmon2011-px}, followed by a fused Triton \texttt{float64} Marsaglia--Tsang \citep{Marsaglia2000-ga} Gamma/Dirichlet kernel that resets accumulators, records retained moments, and computes descending category orderings in registers.
+\item \textbf{CUDA-graphed deterministic passes and factored tumor updates.} GPU InstaPrism captures fixed-point blocks into CUDA graphs with exact first-iteration convergence freezing, caches staged bulk matrices across stages, and uses a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) for $N \ge 500$ tumor cohorts so no $(N, C, G)$ reference tensor is ever materialized. CPU InstaPrism runs batched BLAS GEMMs with bounded thread pools and compacted-nonzero Numba kernels in tumor mode.
+\item \textbf{SIMD MAP/MLE updating and zero-densification sparse ingestion.} Reference updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types using a branchless Cody--Waite SIMD \texttt{exp} and Numba's \texttt{workqueue} threading layer (preventing OpenMP contention with PyTorch). During \texttt{new\_prism}, sparse CSR scRNA-seq references collapse directly from native \texttt{float32}/\texttt{int32} buffers without copying, and \texttt{get\_exp\_stat} computes exact Welch $t$-statistics over CSR nonzeros via Welford/Chan updates.
+\end{enumerate}
 
-\subsection*{Data acquisition and preprocessing}
+\input{tables/table1_summary.tex}
 
-We downloaded uniformly processed peak calls (PINTS bed format \cite{Yao2022-cc}) and stranded coverage tracks (5'-mapped read counts, bigWig format) from all PRO-cap experiments available on the ENCODE portal in February 2026 ($n=224$). For experiments with multiple processing releases, only the most recent set of data were retained and any duplicate ``archived" files were excluded. Bidirectional and unidirectional peak files were concatenated to produce a single PRO-cap peak set per experiment (bed3 format). One experiment, ENCSR683YIA (Pfeiffer cells), only had ``divergent" peak calls available; this was used as the sole source of peaks for that experiment's models. Signal tracks from technical replicates were summed to produce single positive and negative strand tracks for each experiment. We note that negative strand coverage tracks are represented as negative values by the ENCODE PRO-cap pipelines. We retain this convention for our merged signal and prediction bigWig tracks, but absolute value the observed tracks during model training and evaluation.
-All datasets were downloaded in hg38/GRCh38 coordinates and the primary ENCODE hg38 fasta file (\url{https://www.encodeproject.org/files/GRCh38_no_alt_analysis_set_GCA_000001405.15/}) was used as the source for all genomic sequences.
+\section{Results}
 
+We evaluated \texttt{scprism} on the 169-sample TCGA glioblastoma (TCGA-GBM) benchmark \citep{Brennan2013-gbm, Chu2022-yx} paired with the \citet{Yuan2018-bt} scRNA-seq reference ($G=16{,}145$ genes, $K=73$ states, $C=6$ types, tumor mode with \texttt{key="tumor"}) using an AMD Ryzen~7~9800X3D (8 cores) and NVIDIA RTX~5080 (16\,GB VRAM).
 
-\subsection*{Dataset quality control and filtering}
+\textbf{Reference parity and uncertainty calibration.} Across all $1{,}014$ sample-by-cell-type estimates, \texttt{scprism} Exact Triton CUDA Gibbs reproduces R BayesPrism final fractions to Pearson $r = 1.000000$, $\text{RMSE} = 3.8\times 10^{-5}$, and $\max|\Delta| = 3.6\times 10^{-4}$ (Fig.~\ref{fig:overview}b and Table~\ref{tab:summary}), with Poisson Triton Gibbs matching to $\max|\Delta| = 2.3\times 10^{-4}$. CPU \texttt{float64} InstaPrism reproduces R InstaPrism initial cell-type fractions to machine precision ($\max|\Delta| = 2.7\times 10^{-14}$), and CUDA \texttt{float32} InstaPrism agrees to $\max|\Delta| = 2.8\times 10^{-7}$ (Supplementary Fig.~S1a). On simulated ground-truth cohorts ($N=100$, $G=5{,}000$), all backends achieve $r = 0.9997$ (non-tumor 500K reads), $0.9984$ (heterogeneous tumor 500K reads), and $0.9909$ (low-depth 50K reads; Supplementary Fig.~S1b), while Gibbs posterior standard deviations ($\theta \cdot \mathrm{CV}$) correlate positively with true estimation error (Spearman $\rho = 0.49$ and $0.56$; Supplementary Fig.~S1c), highlighting the value of fast GPU Gibbs alongside deterministic point estimates.
 
-We trained, interpreted, and performed motif discovery on models for each of the 224 ENCODE PRO-cap datasets described above, as any dataset-specific quality issues would only affect the corresponding single-task model. For our integrative analyses and to guide external users of our models, we labeled models with audit flags based on quality control metrics and experimental conditions of their associated PRO-cap datasets. First, due to the impact of read depth on model quality and motif discovery (Fig. \ref{fig:1}e, \cite{Pampari2024-bd, Cochran2024-jb}), we flagged datasets with $<10$M ($n=21$) and $<20$M reads ($n=38$ between 10 and 20M reads). Next, we flagged datasets corresponding to experiments with perturbations or uncapped enrichment in their metadata. These flags corresponded to a series of experiments in HCT116 (perturb $n=8$), HEK293T (perturb $n=1$), and K562 (uncap $n=4$). Finally, we performed a manual inspection of metaplots around GENCODE (v49) TSSs \cite{Mudge2025-xz}. The vast majority of PRO-cap datasets exhibit strong sense-strand enrichment exactly on GENCODE TSSs (Supplementary Fig. XX). Unsurprisingly, uncapped experiments exhibited poor TSS enrichment (Supplementary Fig. XX). We also identified one dataset (ReNcell CX, ENCSR973QQI) with anomalous enrichment of PRO-cap signal downstream of GENCODE TSSs (Supplementary Fig. XX); this last dataset was manually flagged for exclusion from our integrative analyses (exact criteria described below).
+\textbf{Runtime, kernel ablations, and cohort scaling.} On full TCGA-GBM, end-to-end tumor-mode deconvolution finishes in 0.107\,s (77\,MB VRAM) with CUDA InstaPrism, 0.710\,s (776\,MB RSS; $3.7\times$ over 1 thread) with 8-thread CPU InstaPrism, 6.48\,s (170\,MB VRAM) with CUDA Poisson Gibbs, and 8.22\,s (170\,MB VRAM) with CUDA Exact Gibbs, with MAP/MLE reference updating requiring only 38--46\,ms (Fig.~\ref{fig:overview}c and Table~\ref{tab:summary}). In a controlled $N=25, K=73$ ablation, fused Triton kernels accelerate GPU exact Gibbs $26.2\times$ with $5.7\times$ less VRAM (28.96\,s / 287\,MB vs 1.10\,s / 51\,MB) and Poisson Gibbs $8.2\times$ with $6.8\times$ less VRAM (7.05\,s / 344\,MB vs 0.86\,s / 51\,MB; Supplementary Fig.~S2a). Default \texttt{opt\_max\_iter=500} cuts CPU runtime $4.3\times$ vs $100{,}000$ iterations with $\max|\Delta\theta_f| = 2.2\times 10^{-4}$ (Supplementary Fig.~S2b--d). Scaling bulk cohorts to $N=5{,}000$ tumors completes in 0.95\,s (301\,MB VRAM) on CUDA InstaPrism ($18.8\times$ faster than 8-thread CPU at 17.93\,s), while exact GPU Gibbs scales linearly to $N=1{,}000$ tumors in 48.4\,s within 286\,MB VRAM (Fig.~\ref{fig:overview}d).
 
-% These cell lines are already well-represented by unperturbed, standard PRO-cap experiments, and uncapped experiments in particular result in anomalous model attributions.
+\textbf{Memory footprint, sparse ingestion, and tumor embedding.} Bypassing cell-state $Z$ materialization cuts Python peak host RAM $13$--$38\times$ ($1{,}645$\,MB to 43--125\,MB; Supplementary Fig.~S3a), while batched on-demand reconstruction recovers all six cell-type expression matrices in 32\,ms vs 477\,ms for per-type loops (Supplementary Fig.~S3b). Sparse CSR scRNA-seq references of $250{,}000$ cells $\times 20{,}000$ genes collapse in 1.00\,s and 83\,MB peak Python RAM (Supplementary Fig.~S3c), and sparse \texttt{get\_exp\_stat} runs in 28\,MB vs $\sim 9.6$\,GB if densified ($20{,}000\times 20{,}000$ cells). Finally, 20-cycle conditional-EM tumor embedding ($K=5$ programs, $N=169$) finishes in 1.07\,s (61\,MB VRAM) with CUDA InstaPrism, 2.99\,s with 8-thread CPU InstaPrism, 27.3\,s with CUDA Poisson Gibbs, and 37.1\,s (49\,MB VRAM) with CUDA Exact Gibbs, achieving $\omega$ correlation $r = 0.99992$ between deterministic and exact Gibbs solutions (Table~\ref{tab:summary} and Supplementary Fig.~S4).
 
-\subsection*{Model architecture, training, and evaluation}
+\section{Conclusion}
 
-The PRO-cap model atlas consists of 224 BPNet models trained to predict base-resolution PRO-cap profiles from local DNA sequence. These models are implemented as \texttt{BPNet} objects from the popular bpnet-lite package \cite{SchreiberUnknown-sn} and trained similarly to previous BPNet-style sequence-to-initiation models \cite{He2024-hn, Cochran2024-jb}. Notably, we follow many of the conventions of ProCapNet \cite{Cochran2024-jb}, but with a number of simplifications. We summarize our design choices below and highlight the areas of divergence.
+\texttt{scprism} delivers faithful, memory-efficient Bayesian and deterministic bulk RNA-seq deconvolution natively in Python, reducing full TCGA-cohort runs from minutes to sub-second deterministic or single-digit-second GPU Gibbs inference while remaining under 301\,MB of VRAM even at 5,000 samples.
 
-BPNet models are short context (2114 bp inputs, center 1000 bp outputs) convolutional neural networks that impute both molecular profiles (base-resolution, potentially stranded, probability distributions) and signal intensities (scalar values, typically log counts scale) from local DNA sequence \cite{Avsec2021-vc}. BPNet models were originally built to impute TF binding data, but have since been adapted to chromatin accessibility and transcription initiation \cite{Pampari2024-bd, He2024-hn, Cochran2024-jb}. To accommodate the more complex regulatory syntax underlying chromatin accessibility and transcription initiation (compared to TF binding), it is common to use a larger number of filters per convolutional layer (512 vs 64) \cite{Pampari2024-bd, Cochran2024-jb}, a convention that we also follow.
+\section{Competing interests}
+No competing interest is declared.
 
-We treat stranded profile predictions as a joint task across both strands. That is, for counts prediction, we impute a single scalar representing log counts across both strands and, for profile prediction, we reshape the stranded $(2, 1000)$ logit array into  single $(,2000)$ vector before applying a softmax transform. We use the standard multi-scale loss function for the BPNet family of models: a weighted sum of the multinomial negative log-likelihood loss (profile head) and mean squared error (counts head), with the counts loss weight being set to fixed value of 100 across all 224 models.
+\section{Funding}
+Funding information to be added upon submission.
 
-We trained and evaluated our models using the 7-fold cross validation scheme described in ProCapNet. Briefly, peaks were partitioned by chromosome into 7 data splits. We then trained 7 replicate models for each experiment, where for the $i$-th model, the $i$-th data split was held out as the test set, the $((i+1) \mod 7)$-th data split was used to select the best checkpoint (``validation set") and the remaining data were used for model training. Models were trained for 100 epochs with the AdamW optimizer ($\text{learning rate} = 0.0005$, no scheduling), with the checkpoint achieving the lowest validation loss being retained for evaluation and downstream use.
+\section{Data availability}
+\texttt{scprism} and the portable benchmark suite (\texttt{benchmarks/paper/}) are available under the MIT license at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. BayesPrism benchmark \citep{Brennan2013-gbm, Yuan2018-bt, Chu2022-yx}.
 
-We made two major deviations from ProCapNet in our training strategy. First, ProCapNet was trained using a masked profile loss, where positions with poor mappability were excluded from profile loss calculation during training \cite{Karimzadeh2018-sg}. As this did not improve model performance or interpretability, we skipped loss masking for these models. Furthermore, during training, ProCapNet enforced a ratio of 7:1 peaks:negative sequences per batch of 32 sequences, where the negative sequences were defined as non-transcribed accessible regions. We used the same sampling ratio, but to avoid having to curate accessible region sets for each biological context, we opted to instead define our negative set as GC-matched regions with PRO-cap signal below $0.5\times\text{bottom PRO-cap peak percentile}$ \cite{Pampari2024-bd, SchreiberUnknown-sn}. We applied uniform jittering of up to 200 bp and reverse complementation data augmentation.
+\section{Author contributions statement}
+A.Y.H. conceived the project, implemented \texttt{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript.
 
-Model performance was evaluated by averaging the per-test set counts (Pearson, log-scale) and profile (Jensen-Shannon distance) performance summary statistics across all 7 folds to minimize data leakage (Fig. \ref{fig:1}b-d). For downstream tasks and visualizations, we used the average predictions and DeepLIFT attributions across all 7 folds without regards for data splits (Fig. \ref{fig:1}e).
-%To reduce total compute burden, we did not apply forward/reverse complement prediction averaging.
+\section{Acknowledgments}
+Coding agents assisted with software engineering, kernel optimization, test generation, and manuscript drafting under direct human supervision, algorithmic review, and empirical validation against reference R implementations and ground-truth simulations.
 
-\subsection*{DeepLIFT feature attribution}
-
-DeepLIFT and the related DeepSHAP are popular feature attribution methods that have been extensively used to interpret sequence models \cite{Shrikumar2017-of, Lundberg2017-bf, Schreiber2025-bb}. DeepLIFT/SHAP assigns a numerical contribution score for each feature (base) to a given scalar output of a neural network model by decomposing the difference between the prediction of an input of interest versus that of a neutral reference (or collection thereof) into an additive combination of contribution scores for all features:
-\begin{equation*}
-    f(\mathbf{x}) - f(\mathbf{r}) = \sum_i c_i,
-\end{equation*}
-where $c_i$ denotes the contribution of feature $i$ in an input $\mathbf{x}$ to the model output prediction $f(\mathbf{x})$ compared to model prediction $f(\mathbf{x})$ based on a reference input $\mathbf{r}$.
-
-For explaining DNA sequence models, it is common to use $k$-mer shuffling of the input sequence to generate neutral references \cite{Pampari2024-bd, He2024-hn, Cochran2024-jb, Shrikumar2017-of, Lundberg2017-bf, Schreiber2025-bb}. Dinucleotide shuffling is particularly popular for regulatory models, as this preserves dinucleotide frequencies (notably CpG) which are correlated with regulatory activity, but destroys more complex TF motifs. However, the effect of reference choice has not been extensively benchmarked, and other references such as mononucleotide shuffles, nucleotide composition, all-zeroes, all-0.25, are conceptually reasonable and have been proposed or used elsewhere \cite{Avsec2021-vc, Shrikumar2017-of, SchreiberUnknown-sn}. Indeed, there are good \emph{a priori} reasons to suspect that di- or mononucleotide shuffling input sequences is inappropriate for transcription initiation models. Many core promoter motifs are short or degenerate (the main human initiators are CA and TA, and simple AT-rich sequences can drive TBP binding \cite{He2024-hn}), and so can be inadvertently recreated by shuffling. We show that this causes significant instability in DeepLIFT attributions of PRO-cap models, particularly on the profile head, in Supplementary Note 1.
-
-To bypass this issue, we instead opted to use a deterministic soft reference where each position is set to the nucleotide composition vector of the input sequence \cite{Shrikumar2017-of}. That is, if $\mathbf{x} = (x_{b\ell})\in\{0,1\}^{4\times L}$ is a one-hot encoded sequence, then the reference $\mathbf{r^x} = (r^\mathbf{x}_{b\ell}) \in [0,1]^{4\times L}$ is given entry-wise by
-\begin{equation*}
-    r^\mathbf{x}_{b\ell}=\frac{1}{L}\sum^L_\ell x_{b\ell}.
-\end{equation*}
-In addition to consistently producing uniform, neutral predicted profiles, a deterministic reference also has the benefit of being much faster to run than random shuffles, which typically must average over some 20 reference sequences to yield stable results even in more favorable settings \cite{Pampari2024-bd, Schreiber2025-bb}.
-
-Since DeepLIFT can only be computed for a single scalar output, the counts head can be easily attributed, but profile predictions must be aggregated. Following previous work \cite{Avsec2021-vc, Pampari2024-bd, He2024-hn, Cochran2024-jb, SchreiberUnknown-sn}, we computed profile DeepLIFT scores with respect to the scalar output
-\begin{equation*}
-    y=\sigma(f(\mathbf{x}) - \overline{f(\mathbf{x})})\cdot(f(\mathbf{x}) - \overline{f(\mathbf{x})}),
-\end{equation*}
-where for a given input sequence $\mathbf{x}$, $f(\mathbf{x})-\overline{f(\mathbf{x})}$ denotes the zero-centered logits of the profile head (reshaped to a 1D vector), $\sigma$ denotes the softmax operation, and $\cdot$ denotes the dot product. However, in principle, other profile summary statistics such as orientation index \cite{Core2012-qv}, shape index \cite{Hoskins2011-ys}, center of mass, or dispersion metrics can be attributed with DeepLIFT. For the main manuscript, we present only the aforementioned profile DeepLIFT, but we explore additional DeepLIFT profile formulations in Supplementary Note 2.
-
-\subsection*{Motif discovery, clustering, and annotation}
-
-To identify the sequence features driving model predictions, we first computed profile and counts DeepLIFT scores for all models on their respective PRO-cap peaks. We then used tfmodisco-lite \cite{Shrikumar2018-vo, SchreiberUnknown-va} to perform \emph{de novo} motif discovery on the DeepLIFT scores from each model and task, resulting in 448 motif sets. tfmodisco-lite was run over the center 1000 bp of DeepLIFT scores for each peak region, with up to 1 million seqlets per metacluster, and 50 Leiden runs.
-
-Following per-experiment motif discovery, we used MotifCompendium to consolidate profile and counts motifs across experiments \cite{Deshpande2025-yr}. We excluded motif sets discovered from experiments that did not perform cap enrichment (or enriched for uncapped RNAs) or which had anomalous TSS positioning (see previous section on quality control), resulting in $n=219$ each profile and counts motif sets. We applied MotifCompendium by first clustering motifs with $>0.95$ similarity within each experiment, followed by $>0.85$ clustering across all retained experiments. In both steps, we used the default Leiden With Constant Potts Quality Function clustering algorithm and weighted motifs by the number of TF-MoDISco seqlets. Resulting motifs were matched to known TF motifs by querying against the JASPAR2026 nonredundant vertebrate database \cite{Ovek-Baydar2026-nt}. Core promoter motifs, repeats, and other sequences not well-represented in JASPAR were annotated manually.
-
-%\subsection*{PISA and base-resolution profile attribution}
-
-\section*{Data and code availability}
-
-The primary code repository for this project is \url{https://github.com/kundajelab/procap-atlas}, which includes environment install instructions, data preprocessing pipelines, and model training and analysis scripts/notebooks. Model checkpoints, raw data manifests, processed data, and contribution scores are available on HuggingFace (\url{https://huggingface.co/collections/adamyhe/procap-atlas}). PRO-cap coverage and contribution tracks can be visualized on the UCSC genome browser via the track hub \url{https://huggingface.co/datasets/adamyhe/procap-atlas-tracks/resolve/main/ucsc/hub.txt}. The raw PRO-cap data for this project are available through the ENCODE project (see the code repository for data manifests).
-
-\subsection*{Author contributions}
-
-A.Y.H. and A.K. conceived of the project. A.Y.H. designed and implemented the analyses with input from A.K. C.T. performed analyses supporting Fig. XX and the Supplementary Notes. A.Y.H. drafted the manuscript and figures with revisions from A.K.
-
-\subsection*{Competing Interests}
-
-% ANSHUL ADD COMPETING INTERESTS
-A.K. is on the scientific advisory board of SerImmune, AINovo, TensorBio and OpenTargets, was a scientific co-founder of RavelBio, a paid consultant with Illumina, was on the SAB of PatchBio and owns shares in DeepGenomics, Immunai, Freenome, and Illumina. A.Y.H. declares no competing interests.
-
-\subsection*{Acknowledgments}
-
-We would like to thank the labs of Haiyuan Yu and John Lis for generating the PRO-cap experiments as part of the ENCODE Project (particularly Sagar Shah, You Chen, and Aiden Leung for leading the generation and analysis of these datasets), Selin Jessa for allowing us to adapt her model atlas schematic, and Maximilian Haeussler and Jonathan Casper for assistance with generating tracks hubs for the UCSC genome browser.
-
-Some of the computing for this project was performed on the Sherlock cluster at Stanford University. We would like to thank Stanford University and the Stanford Research Computing Center for providing computational resources and support that contributed to these research results. The content of this manuscript is solely the responsibility of the authors and does not necessarily represent the official views of their institutions or funding agencies.
-
-\subsection*{Generative AI disclosure and reflection}
-
-Coding agents (specifically Claude Code running Opus 4.6 and Sonnet 5 and Codex running GPT-5.5) were used extensively to write the code base underlying this manuscript. We note that the authors A.Y.H. and A.K. have extensive experience in training, evaluating, and interpreting regulatory sequence models (of PRO-cap in particular), and that the generated code largely consisted of piping existing scripts that A.Y.H. had previously written by hand, data scraping, and visualizations based on well-documented existing packages. While the use of the generative AI was key to the completion of this project, domain expertise from the human authors was critical to diagnosing a number of data and model quality issues. We caution readers against uncritical application of generative AI, particularly in more exploratory contexts where there are not good benchmarks or scientific priors against which to sanity check generated text or code.
-
-% ANSHUL ADD FUNDING FOR THIS PAPER
-
-\clearpage
-\bibliography{paperpile}
-
-
-%%=============================================%%
-% Supplementary Figures
-
-% Reset figure counts
-\renewcommand{\thefigure}{S\arabic{figure}}
-\setcounter{figure}{0}
-\newcounter{suppfig}
-\renewcommand{\thesuppfig}{S\arabic{suppfig}}
-
-\clearpage
-\section*{Supplementary Figures}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=6.5in]{fig/procap-atlas-01.pdf}
-\caption{
-\textbf{Additional model performance metrics.
-}
-\textbf{a.} 
-}
-\refstepcounter{suppfig}\label{suppfig:1}
-\end{figure}
+\bibliographystyle{oup-abbrvnat}
+\bibliography{paperpile,extra_refs}
 
 \end{document}
