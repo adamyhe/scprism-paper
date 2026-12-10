@@ -1,5 +1,5 @@
 \begin{table*}[t]
-\caption{TCGA-GBM deconvolution ($N=169$, $G=16{,}145$, $K=73$, $C=6$) and 20-cycle tumor embedding ($K=5$) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Times are medians after warm-up; parity is $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}
+\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times after warm-up; peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}
 \centering
 \footnotesize
 \begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}
@@ -9,8 +9,8 @@ Method & Total (s) & Init / Upd / Final (s) & Peak Mem & Parity ($\max|\Delta|$)
 InstaPrism CPU (1t) & 2.626 & 1.41 / 0.16 / 1.05 & 775 MB RSS & 2.73e-14 (R-IP) & 8.47 \\
 InstaPrism CPU (8t) & 0.710 & 0.49 / 0.04 / 0.18 & 776 MB RSS & 2.73e-14 (R-IP) & 2.99 \\
 InstaPrism CUDA & 0.107 & 0.04 / 0.04 / 0.03 & 77 MB VRAM & 2.79e-07 (R-IP) & 1.07 \\
-BayesPrism Poisson & 6.480 & 5.64 / 0.05 / 0.80 & 169 MB VRAM & 2.31e-04 (R-BP) & 27.32 \\
-BayesPrism Exact & 8.223 & 7.17 / 0.05 / 1.00 & 170 MB VRAM & 3.60e-04 (R-BP) & 37.10 \\
+BayesPrism Poisson CUDA & 6.480 & 5.64 / 0.05 / 0.80 & 169 MB VRAM & 2.31e-04 (R-BP) & 27.32 \\
+BayesPrism Exact CUDA & 8.223 & 7.17 / 0.05 / 1.00 & 170 MB VRAM & 3.60e-04 (R-BP) & 37.10 \\
 \botrule
 \end{tabular*}
 \end{table*}

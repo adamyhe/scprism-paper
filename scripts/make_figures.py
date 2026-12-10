@@ -73,8 +73,8 @@ BACKEND_LABELS = {
     "instaprism_cpu_8t": "InstaPrism CPU (8t)",
     "instaprism_cpu": "InstaPrism CPU (8t)",
     "instaprism_cuda": "InstaPrism CUDA",
-    "bayesprism_exact_cuda_triton": "BayesPrism Exact",
-    "bayesprism_poisson_cuda": "BayesPrism Poisson",
+    "bayesprism_exact_cuda_triton": "BayesPrism Exact CUDA",
+    "bayesprism_poisson_cuda": "BayesPrism Poisson CUDA",
 }
 
 BACKEND_COLORS = {
@@ -344,20 +344,33 @@ def _draw_architecture(ax: plt.Axes) -> None:
             zorder=4,
         )
 
-    # Zone 1: Sparse scRNA CSR -> state reference phi; Bulk X
-    _draw_matrix_glyph(ax, 0.24, 1.32, 0.68, 0.60, kind="sparse", color=C["slate_dark"], seed=1)
-    ax.text(0.58, 1.98, "scRNA CSR", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(0.58, 1.24, r"$R_{M \times G}$", ha="center", va="top", fontsize=6.1, color=C["ink"])
+    # Zone 1: Sparse scRNA CSR -> state reference phi; Bulk X (with AnnData / array I/O cue)
+    _draw_matrix_glyph(ax, 0.24, 1.36, 0.68, 0.56, kind="sparse", color=C["slate_dark"], seed=1)
+    ax.text(0.58, 1.97, "scRNA CSR", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(0.58, 1.29, r"$R_{M \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
 
-    arrow(1.00, 1.62, 1.36, 1.62)
+    arrow(1.00, 1.64, 1.36, 1.64)
 
-    _draw_matrix_glyph(ax, 1.42, 1.36, 0.86, 0.50, kind="bands", color=C["slate_dark"], seed=2)
-    ax.text(1.85, 1.92, "States", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(1.85, 1.28, r"$\phi_{K \times G}$", ha="center", va="top", fontsize=6.1, color=C["ink"])
+    _draw_matrix_glyph(ax, 1.42, 1.38, 0.86, 0.50, kind="bands", color=C["slate_dark"], seed=2)
+    ax.text(1.85, 1.94, "States", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(1.85, 1.30, r"$\phi_{K \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
 
-    _draw_matrix_glyph(ax, 0.82, 0.36, 0.86, 0.56, kind="dense", color=C["slate_dark"], seed=3)
-    ax.text(0.72, 0.64, "Bulk", ha="right", va="center", fontsize=5.8, color=C["slate_mid"])
-    ax.text(1.25, 0.29, r"$X_{N \times G}$", ha="center", va="top", fontsize=6.1, color=C["ink"])
+    _draw_matrix_glyph(ax, 0.90, 0.36, 0.84, 0.54, kind="dense", color=C["slate_dark"], seed=3)
+    ax.text(1.32, 0.94, "Bulk", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(1.32, 0.29, r"$X_{N \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
+
+    # Subtle AnnData / array entry badge linking to both R and X
+    ax.add_patch(
+        mpatches.FancyBboxPatch(
+            (0.14, 0.44), 0.62, 0.42,
+            boxstyle="round,pad=0.02,rounding_size=0.05",
+            facecolor="white", edgecolor=C["slate_light"], lw=0.65, ls="--", zorder=3,
+        )
+    )
+    ax.text(0.45, 0.71, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"], zorder=4)
+    ax.text(0.45, 0.54, "/ array", ha="center", va="center", fontsize=5.2, color=C["slate_mid"], zorder=4)
+    ax.plot([0.45, 0.45], [0.89, 1.07], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
+    ax.plot([0.78, 0.88], [0.64, 0.64], color=C["slate_mid"], lw=0.65, ls=":", zorder=2)
 
     # Zone 2: Two parallel backends + crossed-out (N x G x K) cube -> sufficient stats
     arrow(2.36, 1.62, 2.96, 1.62)
@@ -419,7 +432,8 @@ def _draw_architecture(ax: plt.Axes) -> None:
     ax.text(9.02, 1.90, "Final pass", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
     ax.text(9.02, 1.14, r"$\theta_f, \theta_{\mathrm{cv}}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
 
-    ax.text(10.04, 1.53, "On-demand\n" + r"$Z$ / markers", ha="center", va="center", fontsize=5.5, color=C["slate_mid"])
+    ax.text(10.06, 1.62, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"])
+    ax.text(10.06, 1.44, r"$Z$ / markers", ha="center", va="center", fontsize=5.3, color=C["slate_mid"])
     arrow(9.52, 1.53, 9.68, 1.53, color=C["slate_mid"], ls=":")
 
     arrow(9.02, 0.92, 9.02, 0.74, color=C["plum"], ls="--")
@@ -504,7 +518,7 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     _label_in(fig, "b", 0.04, lbl_y)
 
     # Panel c: TCGA-GBM runtime breakdown (exact same height 1.58 in as b and d!)
-    ax_c = _ax_in(fig, 2.98, y_bot, 1.68, h_bot)
+    ax_c = _ax_in(fig, 3.04, y_bot, 1.62, h_bot)
     rows = list(b1["rows"])
     if b1_r:
         for rr in b1_r.get("rows", []):
@@ -526,8 +540,8 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
         "instaprism_cpu_1t": "IP CPU (1t)",
         "instaprism_cpu_8t": "IP CPU (8t)",
         "instaprism_cuda": "IP CUDA",
-        "bayesprism_exact_cuda_triton": "BP Exact",
-        "bayesprism_poisson_cuda": "BP Poisson",
+        "bayesprism_exact_cuda_triton": "BP Exact CUDA",
+        "bayesprism_poisson_cuda": "BP Pois CUDA",
     }
     y = np.arange(len(rows))
     init_s = np.array([r["timing"]["initial_inference"]["median_s"] for r in rows])
@@ -547,14 +561,14 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     ax_c.set_yticklabels([short_y.get(r["label"], r["label"]) for r in rows], fontsize=6.0)
     ax_c.set_xlabel("TCGA-GBM wall time (s)")
     ax_c.legend(loc="lower right", fontsize=5.5, handlelength=1.0, labelspacing=0.24)
-    _label_in(fig, "c", 2.34, lbl_y)
+    _label_in(fig, "c", 2.26, lbl_y)
 
     # Panel d: Cohort scaling N = 10..5,000 (strict 1.58 x 1.58 square, flush right)
     ax_d = _ax_in(fig, RIGHT_EDGE - h_bot, y_bot, h_bot, h_bot)
     tumor_rows = [r for r in b2["cohort_scaling"] if r["tumor_mode"]]
     direct_specs = [
-        ("bayesprism_exact_cuda_triton", "^", "BP Exact", (0.78, 1.38, "right")),
-        ("bayesprism_poisson_cuda", "D", "BP Pois", (1.28, 0.72, "left")),
+        ("bayesprism_exact_cuda_triton", "^", "BP Exact CUDA", (0.85, 1.45, "right")),
+        ("bayesprism_poisson_cuda", "D", "BP Pois\nCUDA", (1.22, 0.80, "left")),
         ("instaprism_cpu", "s", "IP CPU (8t)", (1.42, 0.12, "right")),
         ("instaprism_cuda", "o", "IP CUDA", (1.42, 0.17, "right")),
     ]
@@ -613,8 +627,8 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
     err_specs = [
         ("IP\nCPU", np.abs(b1_arr["instaprism_cpu_8t__theta_ini_ct"][:, idx_ip] - r_ip).ravel(), C["slate_dark"]),
         ("IP\nCUDA", np.abs(b1_arr["instaprism_cuda__theta_ini_ct"][:, idx_ip] - r_ip).ravel(), C["teal"]),
-        ("BP\nExact", np.abs(b1_arr["bayesprism_exact_cuda_triton__theta_final"][:, idx_bp] - r_bp).ravel(), C["cobalt"]),
-        ("BP\nPois", np.abs(b1_arr["bayesprism_poisson_cuda__theta_final"][:, idx_bp] - r_bp).ravel(), C["ochre"]),
+        ("BP CUDA\nExact", np.abs(b1_arr["bayesprism_exact_cuda_triton__theta_final"][:, idx_bp] - r_bp).ravel(), C["cobalt"]),
+        ("BP CUDA\nPois", np.abs(b1_arr["bayesprism_poisson_cuda__theta_final"][:, idx_bp] - r_bp).ravel(), C["ochre"]),
     ]
     xs = np.arange(len(err_specs))
     for i, (_, vals, col) in enumerate(err_specs):
@@ -643,8 +657,8 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
     regime_labels = ["Non-tumor\n500K", "Tumor\n500K", "Tumor\n50K"]
     methods = [
         ("instaprism_cuda", "IP CUDA", C["teal"]),
-        ("bayesprism_exact_cuda_triton", "BP Exact", C["cobalt"]),
-        ("bayesprism_poisson_cuda", "BP Pois", C["ochre"]),
+        ("bayesprism_exact_cuda_triton", "BP Exact CUDA", C["cobalt"]),
+        ("bayesprism_poisson_cuda", "BP Pois CUDA", C["ochre"]),
     ]
     x = np.arange(len(regimes))
     w = 0.25
@@ -894,7 +908,7 @@ def make_figS4(results_dir: Path, out_dir: Path) -> None:
 
     # Row 0: Full-width horizontal E-step / M-step bar chart
     y_top_bot, h_top = 2.66, 1.20
-    x_a0 = 1.22
+    x_a0 = 1.48
     ax_a = _ax_in(fig, x_a0, y_top_bot, RIGHT_EDGE - x_a0, h_top)
     b4_rows = sorted(b4["rows"], key=lambda r: r["timing"]["total"]["median_s"])
     y4 = np.arange(len(b4_rows))
@@ -932,7 +946,7 @@ def make_figS4(results_dir: Path, out_dir: Path) -> None:
     omega_ex = b4_arr["bayesprism_exact_cuda_triton__omega"].ravel()
     for col_idx, lbl, ylabel, col, letter in [
         (1, "instaprism_cuda", r"InstaPrism CUDA $\omega$", C["teal"], "c"),
-        (2, "bayesprism_poisson_cuda", r"Poisson Gibbs $\omega$", C["ochre"], "d"),
+        (2, "bayesprism_poisson_cuda", r"Poisson CUDA Gibbs $\omega$", C["ochre"], "d"),
     ]:
         ax_sub = _ax_in(fig, GRID3_X[col_idx], y_bot, s, s)
         om = b4_arr[f"{lbl}__omega"].ravel()
@@ -955,7 +969,7 @@ def make_figS4(results_dir: Path, out_dir: Path) -> None:
         ax_sub.set_ylim(-0.02, lim)
         ax_sub.set_xticks([0, 0.2, 0.4, 0.6, 0.8])
         ax_sub.set_yticks([0, 0.2, 0.4, 0.6, 0.8])
-        ax_sub.set_xlabel(r"Exact Gibbs $\omega$")
+        ax_sub.set_xlabel(r"Exact CUDA Gibbs $\omega$")
         ax_sub.set_ylabel(ylabel)
         _label_in(fig, letter, GRID3_LBL_X[col_idx], lbl_y)
 
@@ -974,7 +988,7 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
     b4_by_lbl = {r["label"]: r for r in b4["rows"]}
     lines = [
         r"\begin{table*}[t]",
-        r"\caption{TCGA-GBM deconvolution ($N=169$, $G=16{,}145$, $K=73$, $C=6$) and 20-cycle tumor embedding ($K=5$) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Times are medians after warm-up; parity is $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}",
+        r"\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times after warm-up; peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}",
         r"\centering",
         r"\footnotesize",
         r"\begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}",
