@@ -13,12 +13,12 @@
 
 \makeatletter
 \def\ps@headings{%
-  \def\@evenhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+  \def\@evenhead{\vbox{\hsize=\textwidth\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
     {\sffamilyfontbold{\selectfont\thepage}}\hfill\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}%
-    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
-  \def\@oddhead{\vbox{\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
+    \vspace{4\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+  \def\@oddhead{\vbox{\hsize=\textwidth\hbox to \textwidth{\fontsize{8bp}{10}\selectfont%
     {\sffamilyfontitalic{\fontshape{it}\selectfont\strut\@journaltitle, \@pubyear}}\hfill{\sffamilyfontbold{\thepage}}}%
-    \vspace{6\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
+    \vspace{4\p@}\color{black!40}\rule{\textwidth}{0.6\p@}}}%
   \def\titlemark##1{\markboth{##1}{##1}}%
 }
 \def\ps@opening{%
@@ -49,7 +49,7 @@
 
 \author[1,$\ast$]{Adam Y. He}
 
-\address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University}, \orgaddress{\city{Stanford}, \state{CA}, \country{USA}}}
+\address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University}, \orgaddress{Stanford, \state{CA}, \country{USA}}}
 
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
@@ -84,7 +84,7 @@ Benchmarks were run via \code{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 co
 \clearpage
 \section{Supplementary Figures}
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS1_parity_calibration.pdf}
 \caption{\textbf{Reference parity, ground-truth accuracy, and uncertainty calibration.}
@@ -94,7 +94,7 @@ Benchmarks were run via \code{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 co
 \label{fig:S1}
 \end{figure}
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS2_kernels_ablations.pdf}
 \caption{\textbf{Kernel fusion, CPU threading, optimizer budget, and tumor-mode ablations.}
@@ -105,7 +105,7 @@ Benchmarks were run via \code{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 co
 \label{fig:S2}
 \end{figure}
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS3_memory_ingestion.pdf}
 \caption{\textbf{Host memory footprint, on-demand $Z$ rebuild, and sparse scRNA-seq collapse.}
@@ -115,7 +115,7 @@ Benchmarks were run via \code{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 co
 \label{fig:S3}
 \end{figure}
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS4_tumor_embedding.pdf}
 \caption{\textbf{Conditional-EM tumor-program embedding ($K=5$, $N=169$, 20 cycles).}
