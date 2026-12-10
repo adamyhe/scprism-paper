@@ -78,7 +78,7 @@ After each $Z$ sweep, a fused Triton kernel (\texttt{triton\_dirichlet\_step}, o
 
 CPU \texttt{InstaPrismBackend} runs dense shared-reference fixed-point iterations as batched two-GEMM updates with BLAS threads bounded via \texttt{threadpoolctl}, while sparse CSR mixtures and tumor-mode final passes use per-sample Numba kernels. GPU \texttt{TorchInstaPrismBackend} captures fixed-point blocks in CUDA graphs with exact first-iteration convergence freezing, caches host-staged $X$ tensors via pinned memory, computes $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ via factored two-GEMM reductions, and dispatches a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) at $N \ge 500$ so no $(N, C, G)$ reference tensor is materialized.
 
-Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types via \texttt{prange}, caching unnormalized softmax weights and evaluating \texttt{exp} via branchless Cody--Waite range reduction with a degree-13 polynomial ($<1$ unit in the last place, ULP, in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts. During \texttt{new\_prism}, compressed sparse row (CSR) references ($M$ cells $\times$ $G$ genes) collapse directly from native \texttt{float32}/\texttt{int32} buffers via a single-pass Numba kernel, and \texttt{get\_exp\_stat} combines Welford online variance over stored nonzeros with Chan's implicit-zero formula to avoid $(M, G)$ densification.
+Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-cg} across cell types via \texttt{prange}, caching unnormalized softmax weights and evaluating \texttt{exp} via branchless Cody--Waite range reduction with a degree-13 polynomial ($<1$ unit in the last place, ULP, in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts. During \texttt{Prism.from\_counts}, compressed sparse row (CSR) references ($M$ cells $\times$ $G$ genes) collapse directly from native \texttt{float32}/\texttt{int32} buffers via a single-pass Numba kernel, and \texttt{scprism.pp.get\_exp\_stat} combines Welford online variance over stored nonzeros with Chan's implicit-zero formula to avoid $(M, G)$ densification.
 
 \subsection{Benchmarking protocol}
 
@@ -114,7 +114,7 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \caption{\textbf{Host memory footprint, on-demand $Z$ rebuild, and sparse scRNA-seq collapse.}
 \textbf{a}, Peak Python RAM (\texttt{tracemalloc}) on TCGA-GBM with \texttt{keep\_cell\_state\_z=False} vs. \texttt{True} ($13$--$38\times$ savings).
 \textbf{b}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (477\,ms).
-\textbf{c}, Sparse CSR \texttt{new\_prism} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
+\textbf{c}, Sparse CSR \texttt{Prism.from\_counts} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
 \label{fig:S3}
 \end{figure}
 
