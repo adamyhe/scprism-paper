@@ -184,7 +184,11 @@ def _fmt_time(s: float) -> str:
         return f"{s * 1e3:.2f} ms"
     if s < 1.0:
         return f"{s * 1e3:.0f} ms"
-    return f"{s:.2f} s"
+    if s < 10.0:
+        return f"{s:.2f} s"
+    if s < 1000.0:
+        return f"{s:.1f} s"
+    return f"{s:,.0f} s"
 
 
 # ---------------------------------------------------------------------------
@@ -519,24 +523,49 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
 
     # Panel c: TCGA-GBM runtime breakdown (exact same height 1.58 in as b and d!)
     ax_c = _ax_in(fig, 3.04, y_bot, 1.62, h_bot)
-    rows = list(b1["rows"])
+    rows = [dict(r, is_r=False) for r in b1["rows"]]
     if b1_r:
-        for rr in b1_r.get("rows", []):
+        r_by_lbl = {rr["label"]: rr for rr in b1_r.get("rows", [])}
+        # Pick fastest R InstaPrism workflow across core counts + 8-core R BayesPrism
+        r_ip_candidates = [
+            rr for rr in b1_r.get("rows", [])
+            if rr.get("tool") == "R_InstaPrism" and rr.get("update", True)
+        ]
+        if r_ip_candidates:
+            best_ip = min(r_ip_candidates, key=lambda rr: rr["timing"]["total"]["median_s"])
             rows.append(
                 {
-                    "label": rr["label"],
+                    "label": f"r_instaprism_{best_ip['n_cores']}c",
+                    "is_r": True,
                     "timing": {
-                        "total": {"median_s": rr["total_s"]},
-                        "initial_inference": {"median_s": rr.get("initial_s", rr["total_s"])},
-                        "reference_update": {"median_s": rr.get("update_s", 0.0)},
-                        "final_theta": {"median_s": rr.get("final_s", 0.0)},
+                        "total": {"median_s": best_ip["timing"]["total"]["median_s"]},
+                        "initial_inference": {"median_s": best_ip["timing"]["total"]["median_s"]},
+                        "reference_update": {"median_s": 0.0},
+                        "final_theta": {"median_s": 0.0},
+                    },
+                }
+            )
+        if "r_bayesprism_maxit500_8t" in r_by_lbl:
+            rbp = r_by_lbl["r_bayesprism_maxit500_8t"]
+            rows.append(
+                {
+                    "label": f"r_bayesprism_{rbp['n_cores']}c",
+                    "is_r": True,
+                    "timing": {
+                        "total": {"median_s": rbp["timing"]["total"]["median_s"]},
+                        "initial_inference": {"median_s": rbp["timing"]["total"]["median_s"]},
+                        "reference_update": {"median_s": 0.0},
+                        "final_theta": {"median_s": 0.0},
                     },
                 }
             )
     rows.sort(key=lambda r: r["timing"]["total"]["median_s"])
     short_y = {
-        "r_bayesprism": "R BayesPrism",
-        "r_instaprism": "R InstaPrism",
+        "r_bayesprism_8c": "R BP (8c)",
+        "r_instaprism_4c": "R IP (4c)",
+        "r_instaprism_2c": "R IP (2c)",
+        "r_instaprism_1c": "R IP (1c)",
+        "r_instaprism_8c": "R IP (8c)",
         "instaprism_cpu_1t": "IP CPU (1t)",
         "instaprism_cpu_8t": "IP CPU (8t)",
         "instaprism_cuda": "IP CUDA",
@@ -544,23 +573,36 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
         "bayesprism_poisson_cuda": "BP Pois CUDA",
     }
     y = np.arange(len(rows))
+    is_r = np.array([r["is_r"] for r in rows], dtype=bool)
     init_s = np.array([r["timing"]["initial_inference"]["median_s"] for r in rows])
     upd_s = np.array([r["timing"]["reference_update"]["median_s"] for r in rows])
     fin_s = np.array([r["timing"]["final_theta"]["median_s"] for r in rows])
     tot_s = np.array([r["timing"]["total"]["median_s"] for r in rows])
 
-    ax_c.barh(y, init_s, height=0.52, color=C["slate_dark"], label="Initial")
-    ax_c.barh(y, upd_s, left=init_s, height=0.52, color=C["ochre"], label="Ref update")
-    ax_c.barh(y, fin_s, left=init_s + upd_s, height=0.52, color="#94A3B8", label="Final")
+    py_mask = ~is_r
+    ax_c.barh(y[py_mask], init_s[py_mask], height=0.56, color=C["slate_dark"], label="Initial")
+    ax_c.barh(y[py_mask], upd_s[py_mask], left=init_s[py_mask], height=0.56, color=C["ochre"], label="Ref update")
+    ax_c.barh(y[py_mask], fin_s[py_mask], left=init_s[py_mask] + upd_s[py_mask], height=0.56, color="#94A3B8", label="Final")
+    if np.any(is_r):
+        ax_c.barh(
+            y[is_r],
+            tot_s[is_r],
+            height=0.56,
+            color="#E2E8F0",
+            edgecolor=C["slate_mid"],
+            linewidth=0.6,
+            label="R ref",
+        )
     for i, val in enumerate(tot_s):
-        ax_c.text(val * 1.18, i, _fmt_time(val), va="center", ha="left", fontsize=5.7, color=C["ink"])
+        ax_c.text(val * 1.28, i, _fmt_time(val), va="center", ha="left", fontsize=5.5, color=C["ink"])
 
     ax_c.set_xscale("log")
-    ax_c.set_xlim(0.02, max(tot_s) * 5.2)
+    ax_c.set_xlim(0.025, max(tot_s) * 65.0)
+    ax_c.set_xticks([0.1, 1, 10, 100, 1000])
     ax_c.set_yticks(y)
-    ax_c.set_yticklabels([short_y.get(r["label"], r["label"]) for r in rows], fontsize=6.0)
+    ax_c.set_yticklabels([short_y.get(r["label"], r["label"]) for r in rows], fontsize=5.8)
     ax_c.set_xlabel("TCGA-GBM wall time (s)")
-    ax_c.legend(loc="lower right", fontsize=5.5, handlelength=1.0, labelspacing=0.24)
+    ax_c.legend(loc="lower right", fontsize=5.1, handlelength=0.95, labelspacing=0.20, borderpad=0.1)
     _label_in(fig, "c", 2.26, lbl_y)
 
     # Panel d: Cohort scaling N = 10..5,000 (strict 1.58 x 1.58 square, flush right)
@@ -988,7 +1030,7 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
     b4_by_lbl = {r["label"]: r for r in b4["rows"]}
     lines = [
         r"\begin{table*}[t]",
-        r"\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times after warm-up; peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP).}\label{tab:summary}",
+        r"\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times (single run for R BayesPrism at matched $\texttt{maxit}=500$); peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP). $^*$Parent R process RSS (excluding 8 worker processes). $^\dagger$R InstaPrism initial / \texttt{InstaPrism\_update} at its fastest core count on this CPU (4 cores; 1/2/4/8-core medians: 36.38/34.96/34.66/45.13\,s).}\label{tab:summary}",
         r"\centering",
         r"\footnotesize",
         r"\begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}",
@@ -998,12 +1040,32 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
     ]
 
     if b1_r:
-        for rr in b1_r.get("rows", []):
-            name = BACKEND_LABELS.get(rr["label"], rr["label"])
-            rss = f"{rr.get('peak_rss_mb', 0):.0f} MB RSS"
+        r_by_lbl = {rr["label"]: rr for rr in b1_r.get("rows", [])}
+        added_r = False
+        if "r_bayesprism_maxit500_8t" in r_by_lbl:
+            rr = r_by_lbl["r_bayesprism_maxit500_8t"]
+            tot = rr["timing"]["total"]["median_s"]
+            rss = f"{rr['memory']['peak_rss_mb']:.0f} MB RSS$^*$"
             lines.append(
-                f"{name} & {rr['total_s']:.2f} & --- & {rss} & Ref. & --- \\\\"
+                f"R BayesPrism ({rr['n_cores']}c) & {tot:.1f} & --- & {rss} & Ref. & --- \\\\"
             )
+            added_r = True
+        r_ip_candidates = [
+            rr for rr in b1_r.get("rows", [])
+            if rr.get("tool") == "R_InstaPrism" and rr.get("update", True)
+        ]
+        if r_ip_candidates:
+            best_ip = min(r_ip_candidates, key=lambda rr: rr["timing"]["total"]["median_s"])
+            tot = best_ip["timing"]["total"]["median_s"]
+            t_init = best_ip["timing"]["initial_inference"]["median_s"]
+            t_upd = best_ip["timing"]["update_and_final"]["median_s"]
+            rss = f"{best_ip['memory']['peak_rss_mb']:.0f} MB RSS"
+            lines.append(
+                f"R InstaPrism ({best_ip['n_cores']}c)$^\\dagger$ & {tot:.2f} & {t_init:.2f} / {t_upd:.2f}$^\\dagger$ & {rss} & Ref. & --- \\\\"
+            )
+            added_r = True
+        if added_r:
+            lines.append(r"\midrule")
 
     order = [
         "instaprism_cpu_1t",
