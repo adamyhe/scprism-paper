@@ -30,6 +30,8 @@
       \textit{\@journaltitle}\ (\@pubyear)\ifx\@appnotes\@empty\else\ --- \textbf{\@appnotes}\fi}\hfill}}}%
   \def\@evenhead{\@oddhead}%
 }
+\let\orig@maketitle\@maketitle
+\def\@maketitle{\parindent\z@\orig@maketitle}
 \makeatother
 \pagestyle{headings}
 
