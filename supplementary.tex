@@ -92,10 +92,12 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS1_parity_calibration.pdf}
-\caption{\textbf{Reference parity, ground-truth accuracy, and posterior uncertainty.}
-\textbf{a}, Absolute differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CUDA BayesPrism vs. R BayesPrism ($3.5\times 10^{-4}$ and $2.1\times 10^{-4}$).
+\caption{\textbf{Reference fraction parity, ground-truth accuracy, and posterior uncertainty parity.}
+\textbf{a}, Absolute fraction differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CPU (8t) and CUDA BayesPrism vs. R BayesPrism ($2.2\times 10^{-4}$, $2.6\times 10^{-4}$, $3.5\times 10^{-4}$, and $2.1\times 10^{-4}$).
 \textbf{b}, Final fraction ($\theta_f$) root-mean-square error (RMSE) across three simulated cohorts ($N=100$, $G=5{,}000$).
-\textbf{c}, Exact-multinomial Gibbs posterior standard deviation ($\text{SD} = \theta_f \cdot \mathrm{CV}$) vs. empirical error $|\hat{\theta} - \theta_{\mathrm{true}}|$ at 500K ($\rho = 0.49$) and 50K ($\rho = 0.56$) reads; curves link quantile medians and dashed line shows $y=x$.}
+\textbf{c}, Exact-multinomial Gibbs posterior standard deviation ($\text{SD} = \theta_f \cdot \mathrm{CV}$) vs. empirical error $|\hat{\theta} - \theta_{\mathrm{true}}|$ at 500K ($\rho = 0.49$) and 50K ($\rho = 0.56$) reads; curves link quantile medians and dashed line shows $y=x$.
+\textbf{d--e}, Posterior coefficient of variation ($\theta_{\mathrm{cv}}$) vs. R BayesPrism on TCGA-GBM across active entries ($\theta \ge 10^{-4}$, $n=892$) for Exact (\textbf{d}) and Poisson (\textbf{e}) CPU (8t) and CUDA Gibbs ($\rho = 0.994$ across all four modes; Pearson $r = 0.98$ for $\theta \ge 0.05$, $n=392$; dashed line shows $y=x$).
+\textbf{f}, Ratio $\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ for $\theta \ge 0.05$ ($n=392$; box: IQR; bar and label: median; whiskers: 5th--95th percentiles), confirming unbiased posterior variance in exact modes (1.001 CPU, 1.010 CUDA) and the expected $\sim 4\%$ variance inflation in independent-Poisson modes (1.048 CPU, 1.042 CUDA).}
 \label{fig:S1}
 \end{figure}
 

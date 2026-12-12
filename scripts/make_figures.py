@@ -675,19 +675,25 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Supplementary Figure S1: Parity, ground-truth RMSE, calibration (3-square grid)
+# Supplementary Figure S1: Parity, ground-truth RMSE, calibration & CV parity
+# (2-row x 3-square Swiss grid)
 # ---------------------------------------------------------------------------
 def make_figS1(results_dir: Path, out_dir: Path) -> None:
+    from scipy import stats
+
     b1_arr = np.load(results_dir / "b1_gbm_deconv_arrays.npz", allow_pickle=True)
     b5 = _load_json(results_dir / "b5_ground_truth.json")
     b5_arr = np.load(results_dir / "b5_ground_truth_arrays.npz", allow_pickle=True)
 
-    y_bot, s = 0.44, GRID3_S
-    lbl_y = y_bot + s + 0.08
-    fig = plt.figure(figsize=(WIDTH_IN, 2.34))
+    s = GRID3_S
+    y_bot = 0.44
+    y_top = 2.66
+    lbl_y_bot = y_bot + s + 0.08
+    lbl_y_top = y_top + s + 0.08
+    fig = plt.figure(figsize=(WIDTH_IN, 4.58))
 
-    # Panel a: Parity with R
-    ax_a = _ax_in(fig, GRID3_X[0], y_bot, s, s)
+    # Panel a: Fraction parity with R across all 6 backends
+    ax_a = _ax_in(fig, GRID3_X[0], y_top, s, s)
     r_bp = b1_arr["r_bayesprism_theta_final"]
     r_bp_cols = list(b1_arr["r_bayesprism_theta_final__cols"])
     r_ip = b1_arr["r_instaprism_theta_ct"]
@@ -699,32 +705,36 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
     err_specs = [
         ("IP\nCPU", np.abs(b1_arr["instaprism_cpu_8t__theta_ini_ct"][:, idx_ip] - r_ip).ravel(), C["slate_dark"]),
         ("IP\nCUDA", np.abs(b1_arr["instaprism_cuda__theta_ini_ct"][:, idx_ip] - r_ip).ravel(), C["teal"]),
-        ("BP CUDA\nExact", np.abs(b1_arr["bayesprism_exact_cuda_triton__theta_final"][:, idx_bp] - r_bp).ravel(), C["cobalt"]),
-        ("BP CUDA\nPois", np.abs(b1_arr["bayesprism_poisson_cuda__theta_final"][:, idx_bp] - r_bp).ravel(), C["ochre"]),
+        ("BP Ex.\nCPU", np.abs(b1_arr["bayesprism_exact_numpy_8t__theta_final"][:, idx_bp] - r_bp).ravel(), C["slate_mid"]),
+        ("BP Po.\nCPU", np.abs(b1_arr["bayesprism_poisson_numpy_8t__theta_final"][:, idx_bp] - r_bp).ravel(), C["plum"]),
+        ("BP Ex.\nCUDA", np.abs(b1_arr["bayesprism_exact_cuda_triton__theta_final"][:, idx_bp] - r_bp).ravel(), C["cobalt"]),
+        ("BP Po.\nCUDA", np.abs(b1_arr["bayesprism_poisson_cuda__theta_final"][:, idx_bp] - r_bp).ravel(), C["ochre"]),
     ]
     xs = np.arange(len(err_specs))
     for i, (_, vals, col) in enumerate(err_specs):
         pos = np.clip(vals, 1e-16, None)
         q25, q50, q75 = np.percentile(pos, [25, 50, 75])
         mx = float(pos.max())
-        ax_a.bar(i, q75 - q25, bottom=q25, width=0.46, color=col, alpha=0.24, edgecolor=col, lw=0.7)
-        ax_a.hlines(q50, i - 0.23, i + 0.23, color=col, lw=1.7)
-        ax_a.vlines(i, q75, mx, color=col, lw=0.85)
-        ax_a.scatter([i], [mx], s=18, color=col, zorder=5)
-        ax_a.text(i, mx * 3.0, f"{mx:.1e}", ha="center", va="bottom", fontsize=5.4, color=C["ink"])
+        ax_a.bar(i, q75 - q25, bottom=q25, width=0.50, color=col, alpha=0.24, edgecolor=col, lw=0.7)
+        ax_a.hlines(q50, i - 0.25, i + 0.25, color=col, lw=1.6)
+        ax_a.vlines(i, q75, mx, color=col, lw=0.8)
+        ax_a.scatter([i], [mx], s=14, color=col, zorder=5)
+        y_txt = mx * (3.2 if i < 2 else (2.4 if i % 2 == 0 else 8.0))
+        ax_a.text(i, y_txt, f"{mx:.1e}", ha="center", va="bottom", fontsize=4.6, color=C["ink"])
 
     ax_a.axvline(1.5, ls=":", lw=0.6, color=C["slate_light"])
-    ax_a.text(0.5, 4e-3, "vs R-IP", ha="center", va="bottom", fontsize=5.6, color=C["slate_mid"])
-    ax_a.text(2.5, 4e-3, "vs R-BP", ha="center", va="bottom", fontsize=5.6, color=C["slate_mid"])
+    ax_a.text(0.5, 1.4e-2, "vs R-IP", ha="center", va="bottom", fontsize=5.4, color=C["slate_mid"])
+    ax_a.text(3.5, 1.4e-2, "vs R-BP", ha="center", va="bottom", fontsize=5.4, color=C["slate_mid"])
     ax_a.set_yscale("log")
-    ax_a.set_ylim(1e-16, 4e-2)
+    ax_a.set_ylim(1e-16, 1.0e-1)
+    ax_a.set_xlim(-0.55, len(err_specs) - 0.45)
     ax_a.set_xticks(xs)
-    ax_a.set_xticklabels([sp[0] for sp in err_specs], fontsize=5.8)
+    ax_a.set_xticklabels([sp[0] for sp in err_specs], fontsize=5.0)
     ax_a.set_ylabel(r"$|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$")
-    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y)
+    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y_top)
 
     # Panel b: Ground-truth RMSE
-    ax_b = _ax_in(fig, GRID3_X[1], y_bot, s, s)
+    ax_b = _ax_in(fig, GRID3_X[1], y_top, s, s)
     regimes = ["non_tumor_balanced", "tumor_heterogeneous", "tumor_low_depth"]
     regime_labels = ["Non-tumor\n500K", "Tumor\n500K", "Tumor\n50K"]
     methods = [
@@ -745,10 +755,10 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
     ax_b.set_ylim(0, 0.032)
     ax_b.set_ylabel(r"Final $\theta$ RMSE")
     ax_b.legend(loc="upper left", fontsize=5.6, handlelength=1.0)
-    _label_in(fig, "b", GRID3_LBL_X[1], lbl_y)
+    _label_in(fig, "b", GRID3_LBL_X[1], lbl_y_top)
 
     # Panel c: Gibbs uncertainty calibration
-    ax_c = _ax_in(fig, GRID3_X[2], y_bot, s, s)
+    ax_c = _ax_in(fig, GRID3_X[2], y_top, s, s)
     for reg, col, lbl in [
         ("tumor_heterogeneous", C["cobalt"], "500K"),
         ("tumor_low_depth", C["ochre"], "50K"),
@@ -778,7 +788,95 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
     ax_c.set_xlabel(r"Posterior SD ($\theta \cdot \mathrm{CV}$)")
     ax_c.set_ylabel(r"$|\hat{\theta} - \theta_{\mathrm{true}}|$")
     ax_c.legend(loc="upper left", fontsize=5.5, handlelength=1.1)
-    _label_in(fig, "c", GRID3_LBL_X[2], lbl_y)
+    _label_in(fig, "c", GRID3_LBL_X[2], lbl_y_top)
+
+    # Row 2 (d, e, f): Posterior CV parity vs R BayesPrism across all 4 Gibbs modes
+    r_cv = b1_arr["r_bayesprism_theta_cv_final"]
+    active = (r_bp >= 1e-4) & np.isfinite(r_cv) & (r_cv > 0.0)
+    stable = (r_bp >= 0.05) & np.isfinite(r_cv) & (r_cv > 0.0)
+
+    cv_panels = [
+        (
+            0,
+            "d",
+            [
+                ("bayesprism_exact_numpy_8t", "Exact CPU (8t)", C["slate_dark"], "o"),
+                ("bayesprism_exact_cuda_triton", "Exact CUDA", C["cobalt"], "^"),
+            ],
+            r"Exact Gibbs $\theta_{\mathrm{cv}}$",
+        ),
+        (
+            1,
+            "e",
+            [
+                ("bayesprism_poisson_numpy_8t", "Pois CPU (8t)", C["plum"], "o"),
+                ("bayesprism_poisson_cuda", "Pois CUDA", C["ochre"], "^"),
+            ],
+            r"Poisson Gibbs $\theta_{\mathrm{cv}}$",
+        ),
+    ]
+    for col_idx, letter, series, ylabel in cv_panels:
+        ax_s = _ax_in(fig, GRID3_X[col_idx], y_bot, s, s)
+        for lbl, short_name, col, marker in series:
+            p_cv = b1_arr[f"{lbl}__theta_cv_final"][:, idx_bp]
+            mm = active & np.isfinite(p_cv) & (p_cv > 0.0)
+            ms = stable & np.isfinite(p_cv) & (p_cv > 0.0)
+            rho = float(stats.spearmanr(p_cv[mm], r_cv[mm]).statistic)
+            r_st = float(np.corrcoef(p_cv[ms], r_cv[ms])[0, 1])
+            ax_s.scatter(
+                r_cv[mm],
+                p_cv[mm],
+                s=5.0,
+                alpha=0.28,
+                color=col,
+                marker=marker,
+                edgecolors="none",
+                rasterized=True,
+                label=f"{short_name} ($\\rho={rho:.3f}$, $r={r_st:.2f}$)",
+            )
+        ax_s.plot([4e-4, 2.5], [4e-4, 2.5], "--", lw=0.65, color=C["slate_mid"], zorder=0)
+        ax_s.set_xscale("log")
+        ax_s.set_yscale("log")
+        ax_s.set_xlim(4e-4, 2.5)
+        ax_s.set_ylim(4e-4, 2.5)
+        ax_s.set_xlabel(r"R BayesPrism $\theta_{\mathrm{cv}}$")
+        ax_s.set_ylabel(ylabel)
+        ax_s.legend(
+            loc="lower right",
+            fontsize=4.7,
+            markerscale=1.4,
+            handletextpad=0.2,
+            labelspacing=0.22,
+            borderpad=0.1,
+        )
+        _label_in(fig, letter, GRID3_LBL_X[col_idx], lbl_y_bot)
+
+    # Panel f: Ratio CV_scprism / CV_R across all 4 Gibbs modes (theta >= 0.05)
+    ax_f = _ax_in(fig, GRID3_X[2], y_bot, s, s)
+    ratio_specs = [
+        ("Exact\nCPU", "bayesprism_exact_numpy_8t", C["slate_dark"]),
+        ("Exact\nCUDA", "bayesprism_exact_cuda_triton", C["cobalt"]),
+        ("Pois\nCPU", "bayesprism_poisson_numpy_8t", C["plum"]),
+        ("Pois\nCUDA", "bayesprism_poisson_cuda", C["ochre"]),
+    ]
+    ax_f.axhline(1.0, ls="--", lw=0.75, color=C["slate_mid"], zorder=0)
+    for i, (_, lbl, col) in enumerate(ratio_specs):
+        p_cv = b1_arr[f"{lbl}__theta_cv_final"][:, idx_bp]
+        ms = stable & np.isfinite(p_cv) & (p_cv > 0.0)
+        ratios = p_cv[ms] / r_cv[ms]
+        q05, q25, q50, q75, q95 = np.percentile(ratios, [5, 25, 50, 75, 95])
+        ax_f.bar(i, q75 - q25, bottom=q25, width=0.46, color=col, alpha=0.26, edgecolor=col, lw=0.75)
+        ax_f.hlines(q50, i - 0.23, i + 0.23, color=col, lw=1.75)
+        ax_f.vlines(i, q05, q25, color=col, lw=0.8)
+        ax_f.vlines(i, q75, q95, color=col, lw=0.8)
+        ax_f.hlines([q05, q95], i - 0.10, i + 0.10, color=col, lw=0.7)
+        ax_f.text(i, q95 + 0.03, f"{q50:.3f}", ha="center", va="bottom", fontsize=5.3, fontweight="bold", color=col)
+    ax_f.set_xlim(-0.55, len(ratio_specs) - 0.45)
+    ax_f.set_ylim(0.72, 1.38)
+    ax_f.set_xticks(np.arange(len(ratio_specs)))
+    ax_f.set_xticklabels([sp[0] for sp in ratio_specs], fontsize=5.6)
+    ax_f.set_ylabel(r"$\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ ($\theta \geq 0.05$)")
+    _label_in(fig, "f", GRID3_LBL_X[2], lbl_y_bot)
 
     _save(fig, out_dir, "figS1_parity_calibration")
 
