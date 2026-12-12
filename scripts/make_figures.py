@@ -75,6 +75,8 @@ BACKEND_LABELS = {
     "instaprism_cuda": "InstaPrism CUDA",
     "bayesprism_exact_cuda_triton": "BayesPrism Exact CUDA",
     "bayesprism_poisson_cuda": "BayesPrism Poisson CUDA",
+    "bayesprism_exact_numpy_8t": "BayesPrism Exact CPU (8t)",
+    "bayesprism_poisson_numpy_8t": "BayesPrism Poisson CPU (8t)",
 }
 
 BACKEND_COLORS = {
@@ -421,7 +423,7 @@ def _draw_architecture(ax: plt.Axes) -> None:
         )
     )
     ax.text(3.67, 1.01, "BayesPrism", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C["cobalt"], zorder=4)
-    ax.text(3.67, 0.82, "Triton Gibbs", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
+    ax.text(3.67, 0.82, "Numba / Triton", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
 
     # Crossed-out 3D tensor annotation cleanly below the solver container (applies to both solvers)
     _draw_crossed_cube(ax, 3.06, 0.24, 0.20)
@@ -597,6 +599,8 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
         "instaprism_cuda": "IP CUDA",
         "bayesprism_exact_cuda_triton": "BP Exact CUDA",
         "bayesprism_poisson_cuda": "BP Pois CUDA",
+        "bayesprism_exact_numpy_8t": "BP Exact CPU (8t)",
+        "bayesprism_poisson_numpy_8t": "BP Pois CPU (8t)",
     }
     y = np.arange(len(rows))
     is_r = np.array([r["is_r"] for r in rows], dtype=bool)
@@ -1056,7 +1060,7 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
     b4_by_lbl = {r["label"]: r for r in b4["rows"]}
     lines = [
         r"\begin{table*}[t]",
-        r"\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times (single run for R BayesPrism at matched $\texttt{maxit}=500$); peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP). $^*$Parent R process RSS (excluding 8 worker processes). $^\dagger$R InstaPrism initial / \texttt{InstaPrism\_update} at its fastest core count on this CPU (4 cores; 1/2/4/8-core medians: 36.38/34.96/34.66/45.13\,s).}\label{tab:summary}",
+        r"\caption{TCGA-GBM deconvolution ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) and 20-cycle tumor embedding ($K_{\mathrm{prog}}=5$ programs) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times (single run for R BayesPrism and CPU Gibbs at matched $\texttt{maxit}=500$); peak memory is host resident set size (RSS) or allocated GPU VRAM; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP). $^*$Parent R process RSS (excluding 8 worker processes). $^\dagger$R InstaPrism initial / \texttt{InstaPrism\_update} at its fastest core count on this CPU (4 cores; 1/2/4/8-core medians: 36.38/34.96/34.66/45.13\,s).}\label{tab:summary}",
         r"\centering",
         r"\footnotesize",
         r"\begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}",
@@ -1097,15 +1101,20 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
         "instaprism_cpu_1t",
         "instaprism_cpu_8t",
         "instaprism_cuda",
+        "bayesprism_poisson_numpy_8t",
+        "bayesprism_exact_numpy_8t",
         "bayesprism_poisson_cuda",
         "bayesprism_exact_cuda_triton",
     ]
     rows_by_lbl = {r["label"]: r for r in b1["rows"]}
     for lbl in order:
+        if lbl not in rows_by_lbl:
+            continue
         r = rows_by_lbl[lbl]
         name = BACKEND_LABELS[lbl]
         t = r["timing"]
         tot = t["total"]["median_s"]
+        tot_str = f"{tot:.1f}" if tot >= 100.0 else (f"{tot:.2f}" if tot >= 10.0 else f"{tot:.3f}")
         stages = f"{t['initial_inference']['median_s']:.2f} / {t['reference_update']['median_s']:.2f} / {t['final_theta']['median_s']:.2f}"
         vram = r["memory"].get("peak_vram_alloc_mb")
         if vram and vram > 0:
@@ -1117,7 +1126,7 @@ def make_table1(results_dir: Path, tables_dir: Path) -> None:
         else:
             par = f"{r['accuracy']['vs_r_bayesprism_theta_final']['max_abs_diff']:.2e} (R-BP)"
         emb = f"{b4_by_lbl[lbl]['timing']['total']['median_s']:.2f}" if lbl in b4_by_lbl else "---"
-        lines.append(f"{name} & {tot:.3f} & {stages} & {mem} & {par} & {emb} \\\\")
+        lines.append(f"{name} & {tot_str} & {stages} & {mem} & {par} & {emb} \\\\")
 
     lines.extend(
         [
