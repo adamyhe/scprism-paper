@@ -48,7 +48,7 @@
 
 \title[scprism]{scprism: a scalable, GPU-accelerated Python package for Bayesian cell type and gene expression deconvolution}
 
-\author[1,$\ast$]{Adam Y. He}
+\author[1,$\ast$]{Adam Y. He\,\ORCID{0000-0003-2084-6970}}
 
 \address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University}, \orgaddress{Stanford, \state{CA}, \country{USA}}}
 
@@ -141,13 +141,13 @@ Omitting cell-state $Z$ storage reduces peak Python heap memory $13$--$38\times$
 Neither R BayesPrism (which runs a full Gibbs chain per EM cycle) nor R InstaPrism (which omits embedding) provides a deterministic fixed-point solver for tumor-program embedding. For 20-cycle conditional-EM embedding ($K_{\mathrm{prog}}=5$, $N=169$), our constrained fixed-point E-step matches 20-cycle Gibbs Monte Carlo EM on both program weights ($\omega$, $r = 0.99992$) and log-profiles ($\log(1 + 10^6\eta)$, $r = 0.99989$). End-to-end, fixed-point embedding completes in 0.65\,s on GPU ($55\times$ faster than Gibbs at 35.9\,s) and 3.66\,s on 8 CPU threads (Fig.~\ref{fig:embedding}).
 
 \subhead{Hybrid uncertainty estimation.}
-Enabling \texttt{compute\_cv=True} in InstaPrism deconvolution reproduces both R BayesPrism $\theta_{\mathrm{cv}}$ ($\rho = 0.994$ on CPU and GPU, matching full-Gibbs parity) and $\theta_f$ ($r = 0.999999$, with a small $\max|\Delta| = 2.8\times 10^{-3}$ shift from InstaPrism's positive reference offset; Fig.~\ref{fig:hybrid}a). Likewise, enabling \texttt{compute\_cv=True} in fixed-point embedding recovers full Gibbs $\omega_{\mathrm{cv}}$ ($\rho = 0.999$ on GPU, $\rho = 0.988$ on CPU; Fig.~\ref{fig:hybrid}b). End-to-end, hybrid deconvolution finishes in 1.04\,s on GPU and 43.1\,s on 8 CPU threads ($7.7\times$ and $7.4\times$ faster than full Gibbs on the same hardware), while 20-cycle hybrid embedding finishes in 2.44\,s on GPU ($14.7\times$ faster than full GPU Gibbs) and 74.4\,s on 8 CPU threads (Fig.~\ref{fig:hybrid}c).
+Enabling \texttt{compute\_cv=True} in InstaPrism deconvolution reproduces both R BayesPrism $\theta_{\mathrm{cv}}$ ($\rho = 0.993$--$0.994$ on CPU and GPU, matching full-Gibbs parity) and $\theta_f$ ($r = 0.999999$, with a small $\max|\Delta| = 2.9\times 10^{-3}$ shift from InstaPrism's positive reference offset; Fig.~\ref{fig:hybrid}a). Likewise, enabling \texttt{compute\_cv=True} in fixed-point embedding recovers full Gibbs $\omega_{\mathrm{cv}}$ ($\rho = 0.988$ on GPU, $\rho = 0.987$ on CPU; Fig.~\ref{fig:hybrid}b). End-to-end, hybrid deconvolution finishes in 1.07\,s on GPU and 45.2\,s on 8 CPU threads ($7.8\times$ and $7.1\times$ faster than full Gibbs on the same hardware), while 20-cycle hybrid embedding finishes in 2.50\,s on GPU ($15.0\times$ faster than full GPU Gibbs) and 77.7\,s on 8 CPU threads (Fig.~\ref{fig:hybrid}c).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig3_hybrid_cv.pdf}
 \caption{\textbf{Hybrid fixed-point inference with single-pass Gibbs uncertainty estimation (\texttt{compute\_cv=True}) on TCGA-GBM ($N=169$, $G=16{,}145$).}
-\textbf{a--b}, Posterior coefficient of variation for cell-type fractions ($\theta_{\mathrm{cv}}$; $\theta \ge 10^{-4}$, $n=891$; \textbf{a}) and tumor-program weights ($\omega_{\mathrm{cv}}$; $\omega \ge 10^{-4}$, $n=776$; \textbf{b}) from hybrid \texttt{compute\_cv=True} runs vs. full CUDA Gibbs (dashed line, $y=x$). Legends report Spearman $\rho$ across active entries and median CV ratio (med) for entries $\ge 0.05$; Hybrid CUDA shares the reference random stream, while Hybrid CPU uses an independent stream.
+\textbf{a--b}, Posterior coefficient of variation for cell-type fractions ($\theta_{\mathrm{cv}}$; $\theta \ge 10^{-4}$, $n=891$; \textbf{a}) and tumor-program weights ($\omega_{\mathrm{cv}}$; $\omega \ge 10^{-4}$, $n=776$; \textbf{b}) from hybrid \texttt{compute\_cv=True} runs vs. full CUDA Gibbs using independent random seeds (dashed line, $y=x$). Legends report Spearman $\rho$ across active entries and median CV ratio (med) for entries $\ge 0.05$.
 \textbf{c}, Median wall time across fixed-point, hybrid \texttt{compute\_cv=True}, and full Gibbs runs for deconvolution (CUDA and 8-thread CPU) and 20-cycle tumor-program embedding (CUDA).}
 \label{fig:hybrid}
 \end{figure*}
