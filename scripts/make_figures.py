@@ -866,51 +866,24 @@ def make_figS1(results_dir: Path, out_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Supplementary Figure S2: GPU kernel fusion and VRAM scaling (1-row, 2 panels)
+# Supplementary Figure S2: Memory scaling and sparse references (2x2 Swiss grid)
 # ---------------------------------------------------------------------------
 def make_figS2(results_dir: Path, out_dir: Path) -> None:
     b2 = _load_json(results_dir / "b2_scaling.json")
     b3 = _load_json(results_dir / "b3_ablations.json")
 
-    y_bot, h_pan = 0.44, 1.48
-    lbl_y = y_bot + h_pan + 0.08
-    fig = plt.figure(figsize=(WIDTH_IN, 2.22))
+    w_pan = 2.52
+    h_pan = 1.62
+    x_cols = [0.84, 4.36]
+    lbl_xs = [0.24, 3.76]
+    y_bot = 0.44
+    y_top = 2.58
+    lbl_y_bot = y_bot + h_pan + 0.08
+    lbl_y_top = y_top + h_pan + 0.08
+    fig = plt.figure(figsize=(WIDTH_IN, 4.44))
 
-    # Panel a: Eager PyTorch vs. fused Triton GPU Gibbs (Time + Peak VRAM)
-    ax_at = _ax_in(fig, 0.94, y_bot, 1.54, h_pan)
-    ax_av = _ax_in(fig, 2.60, y_bot, 1.46, h_pan)
-    b3d = {r["label"]: r for r in b3["gpu_gibbs_ablation"]}
-    ab_rows = [
-        ("Torch Exact", b3d["torch_exact_notriton"]["seconds"], b3d["torch_exact_notriton"]["peak_vram_alloc_mb"], C["slate_light"]),
-        ("Triton Exact", b3d["triton_exact_merged"]["seconds"], b3d["triton_exact_merged"]["peak_vram_alloc_mb"], C["cobalt"]),
-        ("Torch Poisson", b3d["torch_poisson_notriton"]["seconds"], b3d["torch_poisson_notriton"]["peak_vram_alloc_mb"], C["slate_light"]),
-        ("Triton Poisson", b3d["triton_poisson_merged"]["seconds"], b3d["triton_poisson_merged"]["peak_vram_alloc_mb"], C["ochre"]),
-    ][::-1]
-    ya = np.arange(len(ab_rows))
-    ax_at.barh(ya, [r[1] for r in ab_rows], height=0.52, color=[r[3] for r in ab_rows])
-    ax_at.set_xscale("log")
-    ax_at.set_xlim(0.3, 190)
-    ax_at.set_xticks([1, 10, 100])
-    ax_at.set_yticks(ya)
-    ax_at.set_yticklabels([r[0] for r in ab_rows], fontsize=5.8)
-    ax_at.set_xlabel("Time (s)")
-    for i, r in enumerate(ab_rows):
-        ax_at.text(r[1] * 1.18, i, f"{r[1] + 1e-9:.2f} s", va="center", ha="left", fontsize=5.4, color=C["ink"])
-
-    ax_av.barh(ya, [r[2] for r in ab_rows], height=0.52, color=[r[3] for r in ab_rows])
-    ax_av.set_xlim(0, 480)
-    ax_av.set_xticks([0, 200, 400])
-    ax_av.tick_params(axis="y", labelleft=False)
-    ax_av.set_xlabel("Peak VRAM (MB)")
-    for i, r in enumerate(ab_rows):
-        ax_av.text(r[2] + 9, i, f"{r[2]:.0f} MB", va="center", ha="left", fontsize=5.4, color=C["ink"])
-
-    for sub in (ax_at, ax_av):
-        sub.axhline(1.5, ls=":", lw=0.6, color=C["slate_light"])
-    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y)
-
-    # Panel b: Peak GPU VRAM scaling vs cohort size N (tumor mode, N >= 50)
-    ax_b = _ax_in(fig, 4.92, y_bot, RIGHT_EDGE - 4.92, h_pan)
+    # Panel a (top-left): Peak GPU VRAM scaling vs cohort size N (tumor mode, N >= 50)
+    ax_a = _ax_in(fig, x_cols[0], y_top, w_pan, h_pan)
     tumor_sc = [r for r in b2["cohort_scaling"] if r["tumor_mode"] and r["N"] >= 50]
     for lbl, name, col, mk, ls in [
         ("instaprism_cuda", "IP CUDA", C["teal"], "o", "-"),
@@ -925,7 +898,7 @@ def make_figS2(results_dir: Path, out_dir: Path) -> None:
             continue
         ns = [r["N"] for r in pts]
         vrams = [r["memory"]["peak_vram_alloc_mb"] for r in pts]
-        ax_b.plot(
+        ax_a.plot(
             ns,
             vrams,
             linestyle=ls,
@@ -936,54 +909,38 @@ def make_figS2(results_dir: Path, out_dir: Path) -> None:
             label=name,
             zorder=4 if lbl == "bayesprism_poisson_cuda" else 3,
         )
-    ax_b.set_xscale("log")
-    ax_b.set_xlim(32, 8500)
-    ax_b.set_ylim(0, 365)
-    ax_b.set_xticks([100, 1000, 10000])
-    ax_b.set_xlabel(r"Cohort size $N$")
-    ax_b.set_ylabel("Peak VRAM (MB)")
-    ax_b.annotate("269 MB", xy=(1000, 269.3), xytext=(650, 288), ha="center", va="bottom", fontsize=5.4, fontweight="bold", color=C["cobalt"])
-    ax_b.annotate("301 MB", xy=(5000, 300.7), xytext=(5500, 320), ha="right", va="bottom", fontsize=5.4, fontweight="bold", color=C["teal"])
-    ax_b.legend(loc="lower right", fontsize=5.3, handlelength=1.15, borderpad=0.1, labelspacing=0.22)
-    _label_in(fig, "b", 4.38, lbl_y)
+    ax_a.set_xscale("log")
+    ax_a.set_xlim(32, 8500)
+    ax_a.set_ylim(0, 365)
+    ax_a.set_xticks([100, 1000, 10000])
+    ax_a.set_xlabel(r"Cohort size $N$")
+    ax_a.set_ylabel("Peak VRAM (MB)")
+    ax_a.annotate("269 MB", xy=(1000, 269.3), xytext=(650, 288), ha="center", va="bottom", fontsize=5.5, fontweight="bold", color=C["cobalt"])
+    ax_a.annotate("301 MB", xy=(5000, 300.7), xytext=(5500, 320), ha="right", va="bottom", fontsize=5.5, fontweight="bold", color=C["teal"])
+    ax_a.legend(loc="lower right", fontsize=5.4, handlelength=1.15, borderpad=0.1, labelspacing=0.22)
+    _label_in(fig, "a", lbl_xs[0], lbl_y_top)
 
-    _save(fig, out_dir, "figS2_gpu_efficiency")
-
-
-# ---------------------------------------------------------------------------
-# Supplementary Figure S3: Host memory footprint, on-demand Z reconstruction,
-# and sparse reference ingestion (1-row, 3 panels on GRID3)
-# ---------------------------------------------------------------------------
-def make_figS3(results_dir: Path, out_dir: Path) -> None:
-    b2 = _load_json(results_dir / "b2_scaling.json")
-    b3 = _load_json(results_dir / "b3_ablations.json")
-
-    y_bot, h_bot = 0.44, GRID3_S
-    lbl_y = y_bot + h_bot + 0.08
-    w_pan = GRID3_S
-    fig = plt.figure(figsize=(WIDTH_IN, 2.34))
-
-    # Panel a: Cell-state Z bypass
-    ax_a = _ax_in(fig, GRID3_X[0], y_bot, w_pan, h_bot)
+    # Panel b (top-right): Cell-state Z bypass (peak Python tracemalloc RAM)
+    ax_b = _ax_in(fig, x_cols[1], y_top, w_pan, h_pan)
     b3c = {(r["label"], int(r["keep_cell_state_z"])): r["python_tracemalloc_peak_mb"] for r in b3["keep_cell_state_z"]}
-    cfgs = [("IP\nCPU", "instaprism_cpu"), ("IP\nCUDA", "instaprism_cuda"), ("BP\nCUDA", "bayesprism_cuda_triton")]
+    cfgs = [("IP CPU", "instaprism_cpu"), ("IP CUDA", "instaprism_cuda"), ("BP CUDA", "bayesprism_cuda_triton")]
     x = np.arange(len(cfgs))
     w = 0.34
     keep_mb = [b3c[(k, 1)] for _, k in cfgs]
     drop_mb = [b3c[(k, 0)] for _, k in cfgs]
-    ax_a.bar(x - w / 2, keep_mb, width=w, color=C["slate_light"], label="Keep state Z")
-    ax_a.bar(x + w / 2, drop_mb, width=w, color=C["teal"], label="Default")
+    ax_b.bar(x - w / 2, keep_mb, width=w, color=C["slate_light"], label="Keep state Z")
+    ax_b.bar(x + w / 2, drop_mb, width=w, color=C["teal"], label="Default")
     for i, (km, dm) in enumerate(zip(keep_mb, drop_mb)):
-        ax_a.text(i + w / 2, dm + 55, f"{km / dm:.0f}x", ha="center", va="bottom", fontsize=5.6, fontweight="bold", color=C["teal"])
-    ax_a.set_xticks(x)
-    ax_a.set_xticklabels([c[0] for c in cfgs], fontsize=5.6)
-    ax_a.set_ylim(0, max(keep_mb) * 1.32)
-    ax_a.set_ylabel("Peak host RAM (MB)")
-    ax_a.legend(loc="upper right", fontsize=5.3, handlelength=0.95)
-    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y)
+        ax_b.text(i + w / 2, dm + 55, f"{km / dm:.0f}x", ha="center", va="bottom", fontsize=5.7, fontweight="bold", color=C["teal"])
+    ax_b.set_xticks(x)
+    ax_b.set_xticklabels([c[0] for c in cfgs], fontsize=5.8)
+    ax_b.set_ylim(0, max(keep_mb) * 1.32)
+    ax_b.set_ylabel("Peak host RAM (MB)")
+    ax_b.legend(loc="upper right", fontsize=5.4, handlelength=0.95)
+    _label_in(fig, "b", lbl_xs[1], lbl_y_top)
 
-    # Panel b: On-demand batched Z rebuild
-    ax_b = _ax_in(fig, GRID3_X[1], y_bot, w_pan, h_bot)
+    # Panel c (bottom-left): On-demand batched Z rebuild
+    ax_c = _ax_in(fig, x_cols[0], y_bot, w_pan, h_pan)
     b3e = {r["mode"]: r["timing"]["median_s"] * 1e3 for r in b2["rebuild_z"]}
     blbls = ["1", "2", "3", "6\nbatch", "6\nloop"]
     bvals = [
@@ -994,40 +951,40 @@ def make_figS3(results_dir: Path, out_dir: Path) -> None:
         b3e["loop_get_exp_all_types"],
     ]
     bcols = [C["slate_light"], C["slate_light"], C["slate_light"], C["teal"], C["slate_dark"]]
-    ax_b.bar(np.arange(len(bvals)), bvals, width=0.56, color=bcols)
+    ax_c.bar(np.arange(len(bvals)), bvals, width=0.52, color=bcols)
     for i, v in enumerate(bvals):
-        ax_b.text(i, v + 4, f"{v:.0f}", ha="center", va="bottom", fontsize=5.6, color=C["ink"])
-    ax_b.set_xticks(np.arange(len(blbls)))
-    ax_b.set_xticklabels(blbls, fontsize=5.5)
-    ax_b.set_ylim(0, max(bvals) * 1.20)
-    ax_b.set_xlabel("Cell types requested")
-    ax_b.set_ylabel("Wall time (ms)")
-    _label_in(fig, "b", GRID3_LBL_X[1], lbl_y)
+        ax_c.text(i, v + 3.5, f"{v:.0f}", ha="center", va="bottom", fontsize=5.7, color=C["ink"])
+    ax_c.set_xticks(np.arange(len(blbls)))
+    ax_c.set_xticklabels(blbls, fontsize=5.6)
+    ax_c.set_ylim(0, max(bvals) * 1.20)
+    ax_c.set_xlabel("Cell types requested")
+    ax_c.set_ylabel("Wall time (ms)")
+    _label_in(fig, "c", lbl_xs[0], lbl_y_bot)
 
-    # Panel c: Sparse CSR reference collapse (stacked Time & RAM matching row height)
-    gap_c = 0.14
-    h_sub = (h_bot - gap_c) / 2.0
-    ax_cm = _ax_in(fig, GRID3_X[2], y_bot, w_pan, h_sub)
-    ax_ct = _ax_in(fig, GRID3_X[2], y_bot + h_sub + gap_c, w_pan, h_sub)
+    # Panel d (bottom-right): Sparse CSR reference collapse (stacked Time & RAM)
+    gap_d = 0.14
+    h_sub = (h_pan - gap_d) / 2.0
+    ax_dm = _ax_in(fig, x_cols[1], y_bot, w_pan, h_sub)
+    ax_dt = _ax_in(fig, x_cols[1], y_bot + h_sub + gap_d, w_pan, h_sub)
     sp = b2["reference_collapse"]
     ms = [r["M_cells"] / 1e3 for r in sp]
     ts = [r["seconds"] for r in sp]
     mbs = [r["tracemalloc_peak_mb"] for r in sp]
 
-    ax_ct.plot(ms, ts, "-o", ms=3.2, lw=1.35, color=C["slate_dark"])
-    ax_ct.set_ylabel("Time (s)")
-    ax_ct.set_ylim(0, max(ts) * 1.25)
-    ax_ct.set_xticks([0, 100, 200])
-    ax_ct.tick_params(axis="x", labelbottom=False)
+    ax_dt.plot(ms, ts, "-o", ms=3.2, lw=1.35, color=C["slate_dark"])
+    ax_dt.set_ylabel("Time (s)")
+    ax_dt.set_ylim(0, max(ts) * 1.25)
+    ax_dt.set_xticks([0, 100, 200])
+    ax_dt.tick_params(axis="x", labelbottom=False)
 
-    ax_cm.plot(ms, mbs, "-s", ms=3.2, lw=1.35, color=C["ochre"])
-    ax_cm.set_ylabel("RAM (MB)")
-    ax_cm.set_xlabel(r"scRNA cells $M$ ($\times 10^3$)")
-    ax_cm.set_xticks([0, 100, 200])
-    ax_cm.set_ylim(0, max(mbs) * 1.28)
-    _label_in(fig, "c", GRID3_LBL_X[2], lbl_y)
+    ax_dm.plot(ms, mbs, "-s", ms=3.2, lw=1.35, color=C["ochre"])
+    ax_dm.set_ylabel("RAM (MB)")
+    ax_dm.set_xlabel(r"scRNA cells $M$ ($\times 10^3$)")
+    ax_dm.set_xticks([0, 100, 200])
+    ax_dm.set_ylim(0, max(mbs) * 1.28)
+    _label_in(fig, "d", lbl_xs[1], lbl_y_bot)
 
-    _save(fig, out_dir, "figS3_host_memory_sparse")
+    _save(fig, out_dir, "figS2_memory_sparse")
 
 
 # ---------------------------------------------------------------------------
@@ -1126,9 +1083,9 @@ def make_fig2(results_dir: Path, out_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Supplementary Figure S4: Embedding Gibbs ELBO & Poisson parity (3-square row)
+# Supplementary Figure S3: Embedding Gibbs ELBO & Poisson parity (3-square row)
 # ---------------------------------------------------------------------------
-def make_figS4(results_dir: Path, out_dir: Path) -> None:
+def make_figS3(results_dir: Path, out_dir: Path) -> None:
     b4 = _load_json(results_dir / "b4_embedding.json")
     b4_arr = np.load(results_dir / "b4_embedding_arrays.npz")
 
@@ -1199,17 +1156,17 @@ def make_figS4(results_dir: Path, out_dir: Path) -> None:
     ax_c.set_ylabel(r"Gibbs Poisson $\log(1 + 10^6 \eta)$")
     _label_in(fig, "c", GRID3_LBL_X[2], lbl_y)
 
-    _save(fig, out_dir, "figS4_tumor_embedding")
+    _save(fig, out_dir, "figS3_tumor_embedding")
 
 
 # ---------------------------------------------------------------------------
-# Supplementary Figure S5: Hybrid fixed-point + single-pass Gibbs uncertainty
-# (3-square row, matches Fig. S4 Swiss grid)
+# Supplementary Figure S4: Hybrid fixed-point + single-pass Gibbs uncertainty
+# (3-square row, matches Fig. S3 Swiss grid)
 # ---------------------------------------------------------------------------
-def make_figS5(results_dir: Path, out_dir: Path) -> None:
+def make_figS4(results_dir: Path, out_dir: Path) -> None:
     b6_path = results_dir / "b6_hybrid_cv.json"
     if not b6_path.exists():
-        print(f"Skipping Fig. S5 ({b6_path} not found)")
+        print(f"Skipping Fig. S4 ({b6_path} not found)")
         return
     b6 = _load_json(b6_path)
     b6_arr = np.load(results_dir / "b6_hybrid_cv_arrays.npz")
@@ -1362,7 +1319,7 @@ def make_figS5(results_dir: Path, out_dir: Path) -> None:
     )
     _label_in(fig, "c", GRID3_LBL_X[2], lbl_y)
 
-    _save(fig, out_dir, "figS5_hybrid_cv")
+    _save(fig, out_dir, "figS4_hybrid_cv")
 
 
 # ---------------------------------------------------------------------------
@@ -1467,7 +1424,6 @@ def main() -> None:
     make_figS2(args.results_dir, args.out_dir)
     make_figS3(args.results_dir, args.out_dir)
     make_figS4(args.results_dir, args.out_dir)
-    make_figS5(args.results_dir, args.out_dir)
     make_tableS1(args.results_dir, args.tables_dir)
 
 

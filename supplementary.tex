@@ -58,7 +58,7 @@
 
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
-\abstract{\fontseries{m}\selectfont Supplementary Methods detailing the statistical workflow, fused Numba CPU and Triton GPU Gibbs kernels, CUDA-graphed fixed-point solvers, constrained fixed-point tumor-program embedding, hybrid fixed-point plus single-pass Gibbs uncertainty estimation, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, followed by Supplementary Table S1 and Supplementary Figures S1--S5.}
+\abstract{\fontseries{m}\selectfont Supplementary Methods detailing the statistical workflow, fused Numba CPU and Triton GPU Gibbs kernels, CUDA-graphed fixed-point solvers, constrained fixed-point tumor-program embedding, hybrid fixed-point plus single-pass Gibbs uncertainty estimation, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, followed by Supplementary Table S1 and Supplementary Figures S1--S4.}
 
 \maketitle
 
@@ -72,7 +72,7 @@
 
 On CPU, \texttt{NumpyGibbsBackend} (default \texttt{use\_numba=True}) compiles all five Gibbs modes (full joint, direct cell-type merged joint, shared-reference theta-only, per-patient tumor-mode theta-only, and fixed-mask conditional embedding) into fused SIMD-tiled Numba kernels (\texttt{numba\_gibbs.py}) parallelized over samples via \texttt{prange} with deterministic per-sample seeding (bitwise identical across \texttt{n\_jobs} and sparse row chunks). References stay in their native $(K, G)$ layout and are streamed in $B = 64$-gene unit-stride tiles with \texttt{error\_model="numpy"} so LLVM auto-vectorizes divisions and polynomial math without \texttt{ZeroDivisionError} guards. Each tile uses a lane-parallel Xoshiro256++ generator (shifts, XORs, adds, and rotates only; zero integer multiplies) and applies an exact zero-squeeze with complementary uniform $V \in (0, 1)$: $V > np$ guarantees $\mathrm{Binomial}(n, p) = 0$ by Bernoulli's inequality and $V > \lambda$ guarantees $\mathrm{Poisson}(\lambda) = 0$ without \texttt{log}/\texttt{exp} evaluations or cancellation near~1. Surviving lanes are packed into branchless 64-bit bitmasks and unpacked via LLVM's architecture-independent trailing-zero intrinsic (\texttt{llvm.cttz.i64}). Medium-rate draws ($1 \le np < 10$ or $1 \le \lambda < 10$) evaluate initial PMF terms in vector batches via inlined Cody--Waite \texttt{exp} and polynomial $\log(1-p)$ followed by division-free CDF inversion using a reciprocal lookup table; large-rate draws ($\ge 10$) evaluate both the quick squeeze and first-attempt slow acceptance tests of H\"ormann's BTRS \citep{Hormann1993-yq} and PTRS \citep{Hormann1993-sb} in contiguous vector batches using an inlined \texttt{float64} logarithm ($<5\times 10^{-13}$ error) and Stirling's tail, leaving only the $\sim 0.6\%$ second-attempt draws to a compact scalar retry loop. Because the sampler consumes $<8$\,GB/s across 8 threads, cycling threads across a 226\,MB reference pool (2.4$\times$ larger than the 9800X3D's 96\,MB L3 cache) changes runtime by $<0.3\%$, confirming the kernel is compute-bound rather than L3-cache-bound; disabling AVX-512 in LLVM (\texttt{NUMBA\_CPU\_FEATURES}) degrades gracefully to AVX2, AVX1, and SSE2 ($\sim$10--25\% overhead relative to AVX-512). Retained draws accumulate directly into $(N, G, C)$ cell-type buffers (or $O(n_{\mathrm{workers}} \cdot K \cdot G)$ buffers for conditional embedding statistics), avoiding $(N, G, K_{\mathrm{state}})$ intermediates and \texttt{loky} worker IPC.
 
-In \texttt{TorchGibbsBackend} (auto-dispatched by default on NVIDIA CUDA compute capability $\ge 7.0$ in \texttt{float32}), each Gibbs $Z$-sampling sweep executes a single Triton kernel (\texttt{triton\_gibbs\_z}) with one 32-lane warp per cooperative thread array (CTA; \texttt{BLOCK\_G=32}, \texttt{num\_warps=1}), avoiding cross-warp barriers and reducing rejection-loop tail latency. For shared references, denominators $\sum_k \theta_{nk}\phi_{kg}$ are precomputed once per sweep via \texttt{float32} cuBLAS general matrix multiplication (GEMM) whenever TensorFloat-32 (TF32) matmul is disabled; otherwise they are summed inside the kernel.
+In \texttt{TorchGibbsBackend} (auto-dispatched by default on NVIDIA CUDA compute capability $\ge 7.0$ in \texttt{float32}), each Gibbs $Z$-sampling sweep executes a single Triton kernel (\texttt{triton\_gibbs\_z}) with one 32-lane warp per cooperative thread array (CTA; \texttt{BLOCK\_G=32}, \texttt{num\_warps=1}), avoiding cross-warp barriers and reducing rejection-loop tail latency. For shared references, denominators $\sum_k \theta_{nk}\phi_{kg}$ are precomputed once per sweep via \texttt{float32} cuBLAS general matrix multiplication (GEMM) whenever TensorFloat-32 (TF32) matmul is disabled; otherwise they are summed inside the kernel. On a 25-sample TCGA-GBM subset (1,000 iterations), fused Triton kernels run $24.8\times$ faster with $5.7\times$ less VRAM than eager PyTorch in exact mode ($8.2\times$ faster and $6.8\times$ less VRAM in Poisson mode).
 
 In exact-multinomial mode, categories are drawn sequentially via conditional binomials using H\"ormann's transformed rejection (BTRS) \citep{Hormann1993-yq} ($np \ge 10$) and geometric inversion ($np < 10$). Logarithms, divisions, and square roots use IEEE-rounded \texttt{libdevice.log}, \texttt{libdevice.log1p}, \texttt{tl.div\_rn}, and \texttt{tl.sqrt\_rn} to prevent precision bias at $X_{ng} > 10^6$; for $K > 8$, categories are visited in descending $\theta_{nk}$ order so remaining counts exhaust early. In Poisson mode, rates $\lambda_{ngk} = X_{ng}\theta_{nk}\phi_{kg}/\sum_j \theta_{nj}\phi_{jg}$ are sampled via Knuth's algorithm ($\lambda < 10$) or H\"ormann's Poisson transformed rejection (PTRS) \citep{Hormann1993-sb} ($\lambda \ge 10$). To avoid consumer-GPU \texttt{float64} \texttt{lgamma} stalls, the PTRS slow-path log probability mass function (log-PMF) is evaluated in \texttt{float32} using Stirling's series with exact lookup for $k < 10$ and a cancellation-free 6-term Taylor series in $t = (k + 1 - \lambda)/\lambda$ for $|t| < 0.15$ ($<10^{-4}$ log-PMF error up to $\lambda = 10^7$). Both kernels use Philox-4x32-7 \citep{Salmon2011-zb}, skip zero counts and zero-sum atomics, reduce block counts in exact \texttt{int64} before \texttt{float64} atomic accumulation into $Z_{nk}$, and accumulate retained draws directly into coalesced $(N, C, G)$ \texttt{float64} cell-type buffers (or $(K, G)$ on device for \texttt{learn\_embedding}).
 
@@ -90,7 +90,7 @@ For conditional tumor-program embedding (\texttt{learn\_embedding}, default \tex
   \qquad
   \omega_{np} \leftarrow \tau_n \frac{\hat{Z}_{np}}{\sum_{p'=1}^{K_{\mathrm{prog}}} \hat{Z}_{np'}},
 \]
-executed as batched two-GEMM updates on CPU and CUDA-graphed iterations on GPU. Upon convergence, expected malignant sufficient statistics $Z_{gp} = \eta_{pg} \sum_{n=1}^N \omega_{np} X_{ng} / d_{ng}$ are accumulated directly via a single factored matrix product without materializing an $(N, G, K_{\mathrm{prog}})$ tensor and passed to the same MAP M-step used by BayesPrism's Monte Carlo EM Gibbs E-step (\texttt{method="gibbs"}). Posterior coefficients of variation for program weights ($\omega_{\mathrm{cv}}$) are exposed on \texttt{EmbeddingResult.omega\_cv} (always populated for \texttt{method="gibbs"}, and opt-in for \texttt{method="fixed\_point"} via \texttt{compute\_cv=True}, which executes a single post-convergence conditional Gibbs pass on the converged programs $\hat{\eta}$). Likewise, \texttt{Prism.run(method="instaprism", compute\_cv=True)} runs fast deterministic InstaPrism Stages~1--2 and switches only Stage~3 to BayesPrism Gibbs on the matching compute backend, recovering final cell-type $\theta_{\mathrm{cv}}$ without running the initial cell-state chain (Supplementary Fig.~S5).
+executed as batched two-GEMM updates on CPU and CUDA-graphed iterations on GPU. Upon convergence, expected malignant sufficient statistics $Z_{gp} = \eta_{pg} \sum_{n=1}^N \omega_{np} X_{ng} / d_{ng}$ are accumulated directly via a single factored matrix product without materializing an $(N, G, K_{\mathrm{prog}})$ tensor and passed to the same MAP M-step used by BayesPrism's Monte Carlo EM Gibbs E-step (\texttt{method="gibbs"}). Posterior coefficients of variation for program weights ($\omega_{\mathrm{cv}}$) are exposed on \texttt{EmbeddingResult.omega\_cv} (always populated for \texttt{method="gibbs"}, and opt-in for \texttt{method="fixed\_point"} via \texttt{compute\_cv=True}, which executes a single post-convergence conditional Gibbs pass on the converged programs $\hat{\eta}$). Likewise, \texttt{Prism.run(method="instaprism", compute\_cv=True)} runs fast deterministic InstaPrism Stages~1--2 and switches only Stage~3 to BayesPrism Gibbs on the matching compute backend, recovering final cell-type $\theta_{\mathrm{cv}}$ without running the initial cell-state chain (Supplementary Fig.~S4).
 
 Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-ze} across cell types via \texttt{prange}, using a branchless LLVM \texttt{nnan nsz} select intrinsic to emit SIMD \texttt{vmaxpd} in the fused max-and-dot pass, zero-copy buffer swaps throughout the line search, BLAS \texttt{dgemv} (bounded via \texttt{threadpoolctl}) for shared-gamma MLE matvecs, and cached unnormalized softmax weights with \texttt{exp} evaluated via branchless Cody--Waite range reduction and a degree-12 Estrin polynomial ($<5\times 10^{-16}$ relative error in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts.
 
@@ -118,41 +118,33 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=\textwidth]{figS2_gpu_efficiency.pdf}
-\caption{\textbf{GPU kernel fusion and VRAM scaling.}
-\textbf{a}, Eager PyTorch vs. fused Triton GPU Gibbs ($N=25$, $G=16{,}145$, $K=73$, 1,000 iterations): $24.8\times$ faster / $5.7\times$ less VRAM (Exact) and $8.2\times$ faster / $6.8\times$ less VRAM (Poisson).
-\textbf{b}, Peak allocated GPU VRAM across tumor-mode cohort size ($N=50\text{--}5{,}000$, $G=16{,}145$, $K_{\mathrm{state}}=73$): InstaPrism CUDA grows sublinearly to 301\,MB at $N=5{,}000$ via the factored tumor-mode final kernel, while Exact and Poisson CUDA Gibbs plateau at 269\,MB from $N=500$ to $N=5{,}000$ via chunked streaming.}
+\includegraphics[width=\textwidth]{figS2_memory_sparse.pdf}
+\caption{\textbf{Memory scaling, on-demand $Z$ reconstruction, and sparse reference ingestion.}
+\textbf{a}, Peak allocated GPU VRAM across tumor-mode cohort size ($N=50\text{--}5{,}000$, $G=16{,}145$, $K_{\mathrm{state}}=73$): InstaPrism CUDA grows sublinearly to 301\,MB at $N=5{,}000$ via the factored tumor-mode final kernel, while Exact and Poisson CUDA Gibbs plateau at 269\,MB from $N=500$ to $N=5{,}000$ via chunked streaming.
+\textbf{b}, Peak Python RAM (\texttt{tracemalloc}) on TCGA-GBM with \texttt{keep\_cell\_state\_z=False} vs. \texttt{True} ($13$--$38\times$ savings).
+\textbf{c}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (90\,ms).
+\textbf{d}, Sparse CSR \texttt{Prism.from\_counts} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
 \label{fig:S2}
-\end{figure}
-
-\begin{figure}[ht!]
-\centering
-\includegraphics[width=\textwidth]{figS3_host_memory_sparse.pdf}
-\caption{\textbf{Host memory footprint, on-demand $Z$ reconstruction, and sparse reference ingestion.}
-\textbf{a}, Peak Python RAM (\texttt{tracemalloc}) on TCGA-GBM with \texttt{keep\_cell\_state\_z=False} vs. \texttt{True} ($13$--$38\times$ savings).
-\textbf{b}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (90\,ms).
-\textbf{c}, Sparse CSR \texttt{Prism.from\_counts} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
-\label{fig:S3}
 \end{figure}
 \clearpage
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=\textwidth]{figS4_tumor_embedding.pdf}
+\includegraphics[width=\textwidth]{figS3_tumor_embedding.pdf}
 \caption{\textbf{Conditional-EM Gibbs embedding convergence and Poisson Gibbs parity ($K_{\mathrm{prog}}=5$ programs, $N=169$, 20 cycles).}
 \textbf{a}, Relative negative evidence lower bound (ELBO) trajectory for Gibbs Exact CUDA (\texttt{method="gibbs"}).
 \textbf{b--c}, Concordance between Gibbs Poisson CUDA and Gibbs Exact CUDA on inferred program weights $\omega$ ($169 \times 5$; $r = 1.00000$, $\mathrm{RMSE} = 4.79\times 10^{-5}$; \textbf{b}) and program log-expression profiles $\log(1 + 10^6\eta)$ ($5 \times 16{,}145$; $r = 1.00000$, $\mathrm{RMSE} = 2.86\times 10^{-3}$; \textbf{c}).}
-\label{fig:S4}
+\label{fig:S3}
 \end{figure}
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=\textwidth]{figS5_hybrid_cv.pdf}
+\includegraphics[width=\textwidth]{figS4_hybrid_cv.pdf}
 \caption{\textbf{Hybrid fixed-point inference with single-pass Gibbs uncertainty estimation (\texttt{compute\_cv=True}) on TCGA-GBM ($N=169$, $G=16{,}145$).}
 \textbf{a}, Final cell-type posterior coefficient of variation ($\theta_{\mathrm{cv}}$) from \texttt{Prism.run(method="instaprism", compute\_cv=True)} (InstaPrism Stages~1--2 followed by a single BayesPrism Exact Gibbs Stage~3 pass) vs. full Exact CUDA Gibbs across active entries ($\theta \ge 10^{-4}$, $n=891$; Hybrid CUDA $\rho = 0.9996$, median ratio $1.001$ for $\theta \ge 0.05$; Hybrid CPU 8t $\rho = 0.994$, median ratio $0.996$; dashed line shows $y=x$).
 \textbf{b}, Tumor-program posterior coefficient of variation ($\omega_{\mathrm{cv}}$) from \texttt{learn\_embedding(method="fixed\_point", compute\_cv=True)} (20-cycle constrained fixed-point EM followed by a single post-convergence conditional Gibbs pass on converged $\hat{\eta}$) vs. 20-cycle Exact CUDA Gibbs across active entries ($\omega \ge 10^{-4}$, $n=776$; Hybrid CUDA $\rho = 0.999$, median ratio $0.998$ for $\omega \ge 0.05$; Hybrid CPU 8t $\rho = 0.988$, median ratio $0.991$). In \textbf{a--b}, Hybrid CUDA shares the CUDA random stream with the full CUDA Gibbs reference (isolating deterministic profile differences), whereas Hybrid CPU uses an independent CPU random stream (reflecting normal chain-to-chain Gibbs sampling variance).
 \textbf{c}, Median wall-time comparison across pure fixed-point, hybrid \texttt{compute\_cv=True}, and full Exact Gibbs runs for TCGA-GBM deconvolution on CUDA (0.09 vs. 1.04 vs. 8.03\,s; $7.7\times$ speedup vs. full Gibbs, 77 vs. 175\,MB VRAM), deconvolution on 8 CPU threads (0.67 vs. 43.1 vs. 320.2\,s; $7.4\times$), and 20-cycle tumor-program embedding on CUDA (0.65 vs. 2.44 vs. 35.8\,s; $14.7\times$).}
-\label{fig:S5}
+\label{fig:S4}
 \end{figure}
 \clearpage
 
