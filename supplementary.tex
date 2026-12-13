@@ -58,7 +58,7 @@
 
 \corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
 
-\abstract{\fontseries{m}\selectfont Supplementary Methods detailing the statistical workflow, fused Numba CPU and Triton GPU Gibbs kernels, CUDA-graphed fixed-point solvers, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, followed by Supplementary Figures S1--S4.}
+\abstract{\fontseries{m}\selectfont Supplementary Methods detailing the statistical workflow, fused Numba CPU and Triton GPU Gibbs kernels, CUDA-graphed fixed-point solvers, constrained fixed-point tumor-program embedding, hybrid fixed-point plus single-pass Gibbs uncertainty estimation, SIMD MAP/MLE reference updating, sparse scRNA-seq ingestion, and benchmarking protocol, followed by Supplementary Table S1 and Supplementary Figures S1--S5.}
 
 \maketitle
 
@@ -78,15 +78,29 @@ In exact-multinomial mode, categories are drawn sequentially via conditional bin
 
 After each $Z$ sweep, a fused Triton kernel (\texttt{triton\_dirichlet\_step}, one CTA per sample for $K \le 1024$) reads and resets $Z_{nk}$, draws \texttt{float64} Marsaglia--Tsang \citep{Marsaglia2000-ck} Gamma variates with a cancellation-free Taylor series and log-space $a < 1$ boosting (avoiding PyTorch's CUDA stall at $\alpha = 10^{-8}$), and normalizes $\theta$ under either unconditional or fixed-mask conditional updates. The same kernel updates retained moments and computes stable descending category orderings via bitcast \texttt{tl.sort}. On chain completion, $(N, C, G)$ accumulators are divided in place and copied to preallocated host arrays in 32\,MB slices.
 
-\subsection{Deterministic InstaPrism and MAP/MLE reference updating}
+\subsection{Deterministic InstaPrism, constrained fixed-point embedding, and MAP/MLE updating}
 
 CPU \texttt{InstaPrismBackend} runs dense shared-reference fixed-point iterations as batched two-GEMM updates with BLAS threads bounded via \texttt{threadpoolctl}, while sparse CSR mixtures and tumor-mode final passes use per-sample Numba kernels. GPU \texttt{TorchInstaPrismBackend} captures fixed-point blocks in CUDA graphs with exact first-iteration convergence freezing, caches host-staged $X$ tensors via pinned memory, computes $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ via factored two-GEMM reductions, and dispatches a factored Triton kernel (\texttt{triton\_fused\_z\_tumor}) at $N \ge 500$ so no $(N, C, G)$ reference tensor is materialized.
+
+For conditional tumor-program embedding (\texttt{learn\_embedding}, default \texttt{method="fixed\_point"}), \texttt{scprism} derives a deterministic constrained fixed-point E-step absent from both BayesPrism and InstaPrism. Holding inferred non-malignant fractions $\theta_{\mathrm{env}}$ and profiles $\psi_{\mathrm{env}}$ fixed, each sample's residual malignant mass $\tau_n = 1 - \sum_e \theta_{ne}$ is redistributed across $K_{\mathrm{prog}}$ malignant programs $\eta \in \mathbb{R}_+^{K_{\mathrm{prog}} \times G}$ by iterating
+\[
+  d_{ng} = \sum_{p=1}^{K_{\mathrm{prog}}} \omega_{np}\eta_{pg} + \sum_e \theta_{ne}\psi_{eg},
+  \qquad
+  \hat{Z}_{np} = \omega_{np}\sum_{g=1}^G \frac{X_{ng}\eta_{pg}}{d_{ng}},
+  \qquad
+  \omega_{np} \leftarrow \tau_n \frac{\hat{Z}_{np}}{\sum_{p'=1}^{K_{\mathrm{prog}}} \hat{Z}_{np'}},
+\]
+executed as batched two-GEMM updates on CPU and CUDA-graphed iterations on GPU. Upon convergence, expected malignant sufficient statistics $Z_{gp} = \eta_{pg} \sum_{n=1}^N \omega_{np} X_{ng} / d_{ng}$ are accumulated directly via a single factored matrix product without materializing an $(N, G, K_{\mathrm{prog}})$ tensor and passed to the same MAP M-step used by BayesPrism's Monte Carlo EM Gibbs E-step (\texttt{method="gibbs"}). Posterior coefficients of variation for program weights ($\omega_{\mathrm{cv}}$) are exposed on \texttt{EmbeddingResult.omega\_cv} (always populated for \texttt{method="gibbs"}, and opt-in for \texttt{method="fixed\_point"} via \texttt{compute\_cv=True}, which executes a single post-convergence conditional Gibbs pass on the converged programs $\hat{\eta}$). Likewise, \texttt{Prism.run(method="instaprism", compute\_cv=True)} runs fast deterministic InstaPrism Stages~1--2 and switches only Stage~3 to BayesPrism Gibbs on the matching compute backend, recovering final cell-type $\theta_{\mathrm{cv}}$ without running the initial cell-state chain (Supplementary Fig.~S5).
 
 Reference MAP/MLE updates execute Numba-compiled Dai--Yuan conjugate gradient \citep{Dai1999-ze} across cell types via \texttt{prange}, using a branchless LLVM \texttt{nnan nsz} select intrinsic to emit SIMD \texttt{vmaxpd} in the fused max-and-dot pass, zero-copy buffer swaps throughout the line search, BLAS \texttt{dgemv} (bounded via \texttt{threadpoolctl}) for shared-gamma MLE matvecs, and cached unnormalized softmax weights with \texttt{exp} evaluated via branchless Cody--Waite range reduction and a degree-12 Estrin polynomial ($<5\times 10^{-16}$ relative error in \texttt{float64}). When PyTorch is importable, \texttt{scprism} selects Numba's \texttt{workqueue} layer to prevent OpenMP conflicts.
 
 \subsection{Benchmarking protocol}
 
-Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 cores / 16 logical threads, 96\,MB L3 cache, 29.4\,GB Linux/WSL2 RAM) and NVIDIA RTX~5080 (16\,GB video RAM, CUDA 12.8, PyTorch 2.10, Triton 3.6, Numba 0.68). TCGA-GBM backends ran in isolated subprocesses to separate resident set size (RSS), Python \texttt{tracemalloc}, and CUDA \texttt{max\_memory\_allocated}; timings are medians of three repeats after warm-up (one repeat for CPU Gibbs and 20-cycle GPU Gibbs embedding). Head-to-head R baselines ran on the same CPU via \texttt{bench\_r\_gbm.R} in isolated \texttt{Rscript} processes (R~4.5.3, \texttt{BayesPrism}~2.2.3, \texttt{InstaPrism}~0.1.6, \texttt{OPENBLAS\_NUM\_THREADS=1}): 8-core \texttt{BayesPrism::run.prism} ran once at matched \texttt{maxit=500} (3,669.9\,s, 4,776\,MB parent RSS excluding 8 \texttt{snowfall} workers), while \texttt{InstaPrism()} followed by \texttt{InstaPrism\_update()} (\texttt{n.iter=146} and \texttt{100}) ran three repeats across 1, 2, 4, and 8 cores (medians 36.38, 34.96, 34.66, and 45.13\,s; 1,487--1,319\,MB RSS; 8-core R InstaPrism slows down because its per-sample $(G, K)$ Armadillo allocations overflow the 96\,MB L3 cache and incur repeated \texttt{pbapply} fork overhead). Note that reported process RSS (\texttt{VmHWM}) reflects lifetime peak resident memory including the R or Python/Numba/LLVM runtime, CSV fixture loading, and multi-repeat garbage-collection headroom (hence 1,319--1,487\,MB RSS for R InstaPrism and 748--749\,MB RSS for CPU \texttt{scprism}, whereas InstaPrism's stored 2D scaling matrix and \texttt{scprism}'s peak Python heap via \texttt{tracemalloc} are both tens of megabytes; 43--74\,MB for \texttt{scprism}). Scaling cohorts ($N \le 5{,}000$) tile TCGA-GBM with independent Poisson resampling, sparse references scale to $M=250{,}000$ cells at $\sim$5\% density (4.88\% nonzeros), and ground-truth simulations draw $N=100$ tumors ($G=5{,}000$, $C=6$) with patient-specific log-normal malignant log-fold changes ($\sigma=0.8$).
+Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 cores / 16 logical threads, 96\,MB L3 cache, 29.4\,GB Linux/WSL2 RAM) and NVIDIA RTX~5080 (16\,GB video RAM, CUDA 12.8, PyTorch 2.10, Triton 3.6, Numba 0.68). TCGA-GBM backends ran in isolated subprocesses to separate resident set size (RSS), Python \texttt{tracemalloc}, and CUDA \texttt{max\_memory\_allocated}; timings are medians of three repeats after warm-up (one repeat for CPU Gibbs and 20-cycle GPU Gibbs embedding). Head-to-head R baselines ran on the same CPU via \texttt{bench\_r\_gbm.R} in isolated \texttt{Rscript} processes (R~4.5.3, \texttt{BayesPrism}~2.2.3, \texttt{InstaPrism}~0.1.6, \texttt{OPENBLAS\_NUM\_THREADS=1}): 8-core \texttt{BayesPrism::run.prism} ran once at matched \texttt{maxit=500} (3,669.9\,s, 4,776\,MB parent RSS excluding 8 \texttt{snowfall} workers), while \texttt{InstaPrism()} followed by \texttt{InstaPrism\_update()} (\texttt{n.iter=146} and \texttt{100}) ran three repeats across 1, 2, 4, and 8 cores (medians 36.38, 34.96, 34.66, and 45.13\,s; 1,487--1,319\,MB RSS; 8-core R InstaPrism slows down because its per-sample $(G, K)$ Armadillo allocations overflow the 96\,MB L3 cache and incur repeated \texttt{pbapply} fork overhead). Note that reported process RSS (\texttt{VmHWM}) reflects lifetime peak resident memory including the R or Python/Numba/LLVM runtime, CSV fixture loading, and multi-repeat garbage-collection headroom (hence 1,319--1,487\,MB RSS for R InstaPrism, 748--759\,MB RSS for CPU \texttt{scprism}, and 1,677--1,901\,MB isolated host RSS for CUDA \texttt{scprism}, which includes $\sim$1\,GB of static PyTorch/CUDA library overhead; whereas InstaPrism's stored 2D scaling matrix and \texttt{scprism}'s peak Python heap via \texttt{tracemalloc} are both tens of megabytes, 43--74\,MB for \texttt{scprism}). On GPU, both Torch backends cap per-chunk device working sets to a fixed 256\,MiB budget (297 samples/chunk for BayesPrism cell-type \texttt{float64} $Z$ accumulation, streaming completed chunks to host RAM so peak VRAM plateaus at 269\,MB from $N=500$ to $N=5{,}000$; $\sim$831 samples/chunk for InstaPrism). Scaling cohorts ($N \le 5{,}000$) tile TCGA-GBM with independent Poisson resampling, and sparse references scale to $M=250{,}000$ cells at $\sim$5\% density (4.88\% nonzeros).
+
+\section{Supplementary Table}
+
+\input{tables/tableS1_summary.tex}
 
 \clearpage
 \section{Supplementary Figures}
@@ -94,47 +108,54 @@ Benchmarks were run via \texttt{benchmarks/paper/} on an AMD Ryzen~7~9800X3D (8 
 \begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS1_parity_calibration.pdf}
-\caption{\textbf{Reference fraction parity, ground-truth accuracy, and posterior uncertainty parity.}
-\textbf{a}, Absolute fraction differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ on TCGA-GBM ($N=169$, $C=6$; box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CPU (8t) and CUDA BayesPrism vs. R BayesPrism ($2.2\times 10^{-4}$, $2.6\times 10^{-4}$, $3.5\times 10^{-4}$, and $2.1\times 10^{-4}$).
-\textbf{b}, Final fraction ($\theta_f$) root-mean-square error (RMSE) across three simulated cohorts ($N=100$, $G=5{,}000$).
-\textbf{c}, Exact-multinomial Gibbs posterior standard deviation ($\text{SD} = \theta_f \cdot \mathrm{CV}$) vs. empirical error $|\hat{\theta} - \theta_{\mathrm{true}}|$ at 500K ($\rho = 0.49$) and 50K ($\rho = 0.56$) reads; curves link quantile medians and dashed line shows $y=x$.
-\textbf{d--e}, Posterior coefficient of variation ($\theta_{\mathrm{cv}}$) vs. R BayesPrism on TCGA-GBM across active entries ($\theta \ge 10^{-4}$, $n=892$) for Exact (\textbf{d}) and Poisson (\textbf{e}) CPU (8t) and CUDA Gibbs ($\rho = 0.994$ across all four modes; Pearson $r = 0.98$ for $\theta \ge 0.05$, $n=392$; dashed line shows $y=x$).
-\textbf{f}, Ratio $\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ for $\theta \ge 0.05$ ($n=392$; box: IQR; bar and label: median; whiskers: 5th--95th percentiles), confirming unbiased posterior variance in exact modes (1.001 CPU, 1.010 CUDA) and the expected $\sim 4\%$ variance inflation in independent-Poisson modes (1.048 CPU, 1.042 CUDA).}
+\caption{\textbf{Concordance with R implementations on final cell-type fractions and posterior uncertainty (TCGA-GBM; $N=169$, $C=6$).}
+\textbf{a}, Absolute fraction differences $|\theta_{\mathrm{scprism}} - \theta_{\mathrm{R}}|$ (box: interquartile range; bar: median; point: max; IP, InstaPrism; BP, BayesPrism) for CPU/CUDA InstaPrism vs. R InstaPrism ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$) and Exact/Poisson CPU (8t) and CUDA BayesPrism vs. R BayesPrism ($2.2\times 10^{-4}$, $2.6\times 10^{-4}$, $3.5\times 10^{-4}$, and $2.1\times 10^{-4}$).
+\textbf{b}, Ratio $\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ for $\theta \ge 0.05$ ($n=392$; box: IQR; bar and label: median; whiskers: 5th--95th percentiles), confirming unbiased posterior variance in exact modes (1.001 CPU, 1.010 CUDA) and the expected $\sim 4\%$ variance inflation in independent-Poisson modes (1.048 CPU, 1.042 CUDA).
+\textbf{c--d}, Posterior coefficient of variation ($\theta_{\mathrm{cv}}$) vs. R BayesPrism across active entries ($\theta \ge 10^{-4}$, $n=892$) for Exact (\textbf{c}) and Poisson (\textbf{d}) CPU (8t) and CUDA Gibbs ($\rho = 0.994$ across all four modes; Pearson $r = 0.98$ for $\theta \ge 0.05$, $n=392$; dashed line shows $y=x$).}
 \label{fig:S1}
 \end{figure}
+\clearpage
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=\textwidth]{figS2_kernels_ablations.pdf}
-\caption{\textbf{Kernel fusion, CPU threading, optimizer budget, and tumor-mode ablations.}
+\includegraphics[width=\textwidth]{figS2_gpu_efficiency.pdf}
+\caption{\textbf{GPU kernel fusion and VRAM scaling.}
 \textbf{a}, Eager PyTorch vs. fused Triton GPU Gibbs ($N=25$, $G=16{,}145$, $K=73$, 1,000 iterations): $24.8\times$ faster / $5.7\times$ less VRAM (Exact) and $8.2\times$ faster / $6.8\times$ less VRAM (Poisson).
-\textbf{b}, CPU InstaPrism scaling from 1 to 8 threads on TCGA-GBM ($2.55 \to 0.65$\,s; reference update $71 \to 18$\,ms).
-\textbf{c}, Default \texttt{opt\_max\_iter=500} (0.67\,s) vs. $100{,}000$ (1.67\,s; $\max|\Delta\theta_f| = 1.8\times 10^{-4}$).
-\textbf{d}, Tumor vs. non-tumor runtime at $N=169$ and $N=1{,}000$.}
+\textbf{b}, Peak allocated GPU VRAM across tumor-mode cohort size ($N=50\text{--}5{,}000$, $G=16{,}145$, $K_{\mathrm{state}}=73$): InstaPrism CUDA grows sublinearly to 301\,MB at $N=5{,}000$ via the factored tumor-mode final kernel, while Exact and Poisson CUDA Gibbs plateau at 269\,MB from $N=500$ to $N=5{,}000$ via chunked streaming.}
 \label{fig:S2}
 \end{figure}
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=\textwidth]{figS3_memory_ingestion.pdf}
-\caption{\textbf{Host memory footprint, on-demand $Z$ rebuild, and sparse scRNA-seq collapse.}
+\includegraphics[width=\textwidth]{figS3_host_memory_sparse.pdf}
+\caption{\textbf{Host memory footprint, on-demand $Z$ reconstruction, and sparse reference ingestion.}
 \textbf{a}, Peak Python RAM (\texttt{tracemalloc}) on TCGA-GBM with \texttt{keep\_cell\_state\_z=False} vs. \texttt{True} ($13$--$38\times$ savings).
 \textbf{b}, Batched \texttt{rebuild\_cell\_type\_z} (32\,ms for all 6 types) vs. per-type \texttt{get\_exp} loop (90\,ms).
 \textbf{c}, Sparse CSR \texttt{Prism.from\_counts} collapse time (top) and peak RAM (bottom) up to $M=250{,}000$ cells ($G=20{,}000$, $\sim$5\% density; 1.00\,s, 83\,MB).}
 \label{fig:S3}
 \end{figure}
+\clearpage
 
 \begin{figure}[ht!]
 \centering
 \includegraphics[width=\textwidth]{figS4_tumor_embedding.pdf}
-\caption{\textbf{Conditional-EM tumor-program embedding ($K_{\mathrm{prog}}=5$ programs, $N=169$, 20 cycles).}
-\textbf{a}, Wall time split into E-step and MAP M-step (61\,MB VRAM InstaPrism CUDA; 49\,MB Exact/Poisson CUDA).
-\textbf{b}, Relative negative evidence lower bound (ELBO) trajectory for Exact Triton CUDA Gibbs.
-\textbf{c--d}, Inferred program weights $\omega$ ($169 \times 5$) vs. exact-multinomial Gibbs for CUDA InstaPrism ($r = 0.99992$) and Poisson Gibbs ($r = 1.00000$).}
+\caption{\textbf{Conditional-EM Gibbs embedding convergence and Poisson Gibbs parity ($K_{\mathrm{prog}}=5$ programs, $N=169$, 20 cycles).}
+\textbf{a}, Relative negative evidence lower bound (ELBO) trajectory for Gibbs Exact CUDA (\texttt{method="gibbs"}).
+\textbf{b--c}, Concordance between Gibbs Poisson CUDA and Gibbs Exact CUDA on inferred program weights $\omega$ ($169 \times 5$; $r = 1.00000$, $\mathrm{RMSE} = 4.79\times 10^{-5}$; \textbf{b}) and program log-expression profiles $\log(1 + 10^6\eta)$ ($5 \times 16{,}145$; $r = 1.00000$, $\mathrm{RMSE} = 2.86\times 10^{-3}$; \textbf{c}).}
 \label{fig:S4}
 \end{figure}
 
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=\textwidth]{figS5_hybrid_cv.pdf}
+\caption{\textbf{Hybrid fixed-point inference with single-pass Gibbs uncertainty estimation (\texttt{compute\_cv=True}) on TCGA-GBM ($N=169$, $G=16{,}145$).}
+\textbf{a}, Final cell-type posterior coefficient of variation ($\theta_{\mathrm{cv}}$) from \texttt{Prism.run(method="instaprism", compute\_cv=True)} (InstaPrism Stages~1--2 followed by a single BayesPrism Exact Gibbs Stage~3 pass) vs. full Exact CUDA Gibbs across active entries ($\theta \ge 10^{-4}$, $n=891$; matched-seed Hybrid CUDA $\rho = 0.9996$, median ratio $1.001$ for $\theta \ge 0.05$; independent-RNG Hybrid CPU 8t $\rho = 0.994$, median ratio $0.996$; dashed line shows $y=x$).
+\textbf{b}, Tumor-program posterior coefficient of variation ($\omega_{\mathrm{cv}}$) from \texttt{learn\_embedding(method="fixed\_point", compute\_cv=True)} (20-cycle constrained fixed-point EM followed by a single post-convergence conditional Gibbs pass on converged $\hat{\eta}$) vs. 20-cycle Exact CUDA Gibbs across active entries ($\omega \ge 10^{-4}$, $n=776$; matched-seed Hybrid CUDA $\rho = 0.999$, median ratio $0.998$ for $\omega \ge 0.05$; independent-RNG Hybrid CPU 8t $\rho = 0.988$, median ratio $0.991$).
+\textbf{c}, Median wall-time comparison across pure fixed-point, hybrid \texttt{compute\_cv=True}, and full Exact Gibbs runs for TCGA-GBM deconvolution on CUDA (0.09 vs. 1.04 vs. 8.03\,s; $7.7\times$ speedup vs. full Gibbs, 77 vs. 175\,MB VRAM), deconvolution on 8 CPU threads (0.67 vs. 43.1 vs. 320.2\,s; $7.4\times$), and 20-cycle tumor-program embedding on CUDA (0.65 vs. 2.44 vs. 35.8\,s; $14.7\times$).}
+\label{fig:S5}
+\end{figure}
 \clearpage
+
 \bibliographystyle{oup-abbrvnat}
 \bibliography{paperpile}
 
