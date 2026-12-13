@@ -1,5 +1,5 @@
-\begin{table}[ht!]
-\caption{TCGA-GBM deconvolution benchmark summary ($N=169$ samples, $G=16{,}145$ genes, $K_{\mathrm{state}}=73$ cell states, $C=6$ cell types) on AMD Ryzen 7 9800X3D + NVIDIA RTX 5080. Stage columns report median initial inference / reference update / final pass times (single run for R BayesPrism and CPU Gibbs at matched $\texttt{maxit}=500$); Host RSS is isolated process peak resident set size (CUDA rows include $\sim$1\,GB of static PyTorch/CUDA runtime overhead); VRAM is peak allocated GPU memory; parity is maximum absolute difference $\max|\Delta|$ vs. R InstaPrism initial $\theta^{(0)}$ (R-IP) or R BayesPrism final $\theta_f$ (R-BP). $^*$Parent R process RSS (excluding 8 worker processes). $^\dagger$R InstaPrism initial / \texttt{InstaPrism\_update} at its fastest core count on this CPU (4 cores; 1/2/4/8-core medians: 36.38/34.96/34.66/45.13\,s).}\label{tab:S1}
+\begin{table*}[t]
+\caption{TCGA-GBM deconvolution benchmark summary ($N=169$, $G=16{,}145$, $K_{\mathrm{state}}=73$, $C=6$). Stage timings report median initial / reference-update / final wall times (single run for R BayesPrism and CPU Gibbs at matched \texttt{maxit=500}); Host RSS is isolated process peak RSS (CUDA rows include $\sim$1\,GB static PyTorch/CUDA runtime overhead); parity is $\max|\Delta|$ vs. R InstaPrism $\theta^{(0)}$ (R-IP) or R BayesPrism $\theta_f$ (R-BP). $^*$Parent R process RSS excluding 8 workers. $^\dagger$Fastest R InstaPrism core count (4 cores; initial / \texttt{InstaPrism\_update}).}\label{tab:S1}
 \centering
 \footnotesize
 \begin{tabular*}{\textwidth}{@{\extracolsep\fill}lccccc@{}}
@@ -12,10 +12,8 @@ R InstaPrism (4c)$^\dagger$ & 34.66 & 23.85 / 10.81$^\dagger$ & 1,374 & --- & Re
 InstaPrism CPU (1t) & 2.464 & 1.36 / 0.07 / 1.03 & 748 & --- & 2.73e-14 (R-IP) \\
 InstaPrism CPU (8t) & 0.661 & 0.46 / 0.02 / 0.18 & 749 & --- & 2.73e-14 (R-IP) \\
 InstaPrism CUDA & 0.092 & 0.04 / 0.02 / 0.03 & 1,677 & 77 & 2.79e-07 (R-IP) \\
-BayesPrism Poisson CPU (8t) & 185.0 & 159.89 / 0.04 / 25.09 & 759 & --- & 2.64e-04 (R-BP) \\
-BayesPrism Exact CPU (8t) & 320.2 & 277.57 / 0.04 / 42.55 & 758 & --- & 2.19e-04 (R-BP) \\
-BayesPrism Poisson CUDA & 6.306 & 5.50 / 0.03 / 0.78 & 1,834 & 169 & 2.09e-04 (R-BP) \\
-BayesPrism Exact CUDA & 8.055 & 7.06 / 0.03 / 0.97 & 1,901 & 170 & 3.47e-04 (R-BP) \\
+BayesPrism CPU (8t) & 320.2 & 277.57 / 0.04 / 42.55 & 758 & --- & 2.19e-04 (R-BP) \\
+BayesPrism CUDA & 8.055 & 7.06 / 0.03 / 0.97 & 1,901 & 170 & 3.47e-04 (R-BP) \\
 \botrule
 \end{tabular*}
-\end{table}
+\end{table*}
