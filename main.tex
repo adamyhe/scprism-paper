@@ -49,10 +49,13 @@
 \title[scprism]{scprism: a scalable, GPU-accelerated Python package for Bayesian cell type and gene expression deconvolution}
 
 \author[1,$\ast$]{Adam Y. He\,\ORCID{0000-0003-2084-6970}}
+\author[2,3,$\ast$]{Charles G. Danko\,\ORCID{0000-0002-1999-7125}}
 
-\address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University}, \orgaddress{Stanford, \state{CA}, \country{USA}}}
+\address[1]{\orgdiv{Department of Genetics}, \orgname{Stanford University School of Medicine}, \orgaddress{Stanford, \state{CA}, \country{USA}}}
+\address[2]{\orgdiv{Baker Institute for Animal Health}, \orgname{Cornell University College of Veterinary Medicine}, \orgaddress{Ithaca, \state{NY}, \country{USA}}}
+\address[3]{\orgdiv{Department of Biomedical and Translational Sciences}, \orgname{Cornell University College of Veterinary Medicine}, \orgaddress{Ithaca, \state{NY}, \country{USA}}}
 
-\corresp[$\ast$]{Corresponding author. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}}
+\corresp[$\ast$]{Corresponding authors. \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}, \href{mailto:dankoc@gmail.com}{dankoc@gmail.com}}
 
 \abstract{\fontseries{m}\selectfont
 \textbf{Motivation:} BayesPrism jointly infers cell-type fractions and cell-type-specific gene expression from bulk RNA-seq using hierarchical Bayesian Gibbs sampling, and InstaPrism accelerates point estimation via a deterministic fixed-point approximation. However, both R implementations lack GPU acceleration, fast posterior uncertainty estimation, and native Python scverse interoperability.\\
@@ -166,7 +169,7 @@ No external grant funding was received for this work.
 \texttt{scprism} (v0.2.0) is available on PyPI (\url{https://pypi.org/project/scprism/}; \texttt{pip install scprism} or \texttt{pip install "scprism[torch]"}) and released with its portable benchmark suite (\texttt{benchmarks/\allowbreak paper/}) under the GNU General Public License v3.0 or later (\texttt{GPL-3.0-or-later}) at \url{https://github.com/adamyhe/scprism}. Validation data follow the published TCGA-GBM and Yuan et al. benchmark \citep{Brennan2013-lu, Yuan2018-bt, Chu2022-yx}, with pre-generated reference, mixture, and R-baseline fixtures archived on Zenodo (\url{https://doi.org/10.5281/zenodo.20652140}).
 
 \section{Author contributions statement}
-A.Y.H. conceived the project, implemented \texttt{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript.
+A.Y.H. conceived the project, implemented \texttt{scprism} and its benchmark suite, performed all analyses, and wrote the manuscript with guidance from C.G.D. A.Y.H. wrote the manuscript with revisions from C.G.D.
 
 \section{Acknowledgments}
 The AI coding agents Antigravity (Gemini 4 Neon) and Claude Code (Opus 4.6, Opus 5.5, and Sonnet 5) assisted with software engineering, kernel optimization, test generation, and manuscript drafting under direct human supervision, review, and empirical validation against reference R implementations. Access to Google Antigravity and Gemini 4 Neon was provided through the Google Antigravity Researcher Access Program.
