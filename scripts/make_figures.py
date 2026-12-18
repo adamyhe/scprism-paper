@@ -626,7 +626,7 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
         ax_c.text(val * 1.28, i, _fmt_time(val), va="center", ha="left", fontsize=5.1, color=C["ink"])
 
     ax_c.set_xscale("log")
-    ax_c.set_xlim(0.025, max(tot_s) * 140.0)
+    ax_c.set_xlim(0.012, max(tot_s) * 140.0)
     ax_c.set_xticks([0.1, 1, 10, 100, 1000])
     ax_c.set_yticks(y)
     ax_c.set_yticklabels([short_y.get(r["label"], r["label"]) for r in rows], fontsize=5.5)
@@ -882,8 +882,38 @@ def make_figS2(results_dir: Path, out_dir: Path) -> None:
     ax_a.set_xticks([100, 1000, 10000])
     ax_a.set_xlabel(r"Cohort size $N$")
     ax_a.set_ylabel("Peak VRAM (MB)")
-    ax_a.annotate("269 MB", xy=(1000, 269.3), xytext=(650, 288), ha="center", va="bottom", fontsize=5.5, fontweight="bold", color=C["cobalt"])
-    ax_a.annotate("301 MB", xy=(5000, 300.7), xytext=(5500, 320), ha="right", va="bottom", fontsize=5.5, fontweight="bold", color=C["teal"])
+    bp_vrams = [
+        r["memory"]["peak_vram_alloc_mb"]
+        for r in tumor_sc
+        if r["label"] == "bayesprism_exact_cuda_triton" and r["memory"].get("peak_vram_alloc_mb")
+    ]
+    ip_vrams = [
+        r["memory"]["peak_vram_alloc_mb"]
+        for r in tumor_sc
+        if r["label"] == "instaprism_cuda" and r["memory"].get("peak_vram_alloc_mb")
+    ]
+    bp_max = max(bp_vrams)
+    ip_max = max(ip_vrams)
+    ax_a.annotate(
+        f"{bp_max:.0f} MB",
+        xy=(1000, bp_max),
+        xytext=(650, bp_max + 14),
+        ha="center",
+        va="bottom",
+        fontsize=5.5,
+        fontweight="bold",
+        color=C["cobalt"],
+    )
+    ax_a.annotate(
+        f"{ip_max:.0f} MB",
+        xy=(5000, ip_max),
+        xytext=(5500, ip_max + 16),
+        ha="right",
+        va="bottom",
+        fontsize=5.5,
+        fontweight="bold",
+        color=C["teal"],
+    )
     ax_a.legend(loc="lower right", fontsize=5.4, handlelength=1.15, borderpad=0.1, labelspacing=0.22)
     _label_in(fig, "a", lbl_xs[0], lbl_y_top)
 
@@ -987,8 +1017,8 @@ def make_fig2(results_dir: Path, out_dir: Path) -> None:
     for i, val in enumerate(t4):
         ax_a.text(val * 1.14, i, f"{val:.2f} s", va="center", ha="left", fontsize=5.5, color=C["ink"])
     ax_a.set_xscale("log")
-    ax_a.set_xlim(0.22, 160)
-    ax_a.set_xticks([1, 10, 100])
+    ax_a.set_xlim(0.08, 160)
+    ax_a.set_xticks([0.1, 1, 10, 100])
     ax_a.set_yticks(y4)
     ax_a.set_yticklabels([emb_labels.get(r["label"], r["label"]) for r in b4_rows], fontsize=5.7)
     ax_a.set_xlabel("20-cycle wall time (s)")
