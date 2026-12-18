@@ -62,8 +62,9 @@
 \textbf{Methods:} We developed \texttt{scprism}, a Python package unifying BayesPrism Gibbs sampling, InstaPrism fixed-point inference, reference updating, hybrid single-pass Gibbs uncertainty estimation, and a novel constrained fixed-point expectation--maximization algorithm for tumor-program embedding across CPU and GPU backends with \texttt{AnnData} I/O.\\
 \textbf{Results:} On a 169-sample TCGA glioblastoma benchmark introduced by BayesPrism, \texttt{scprism} reproduces both R BayesPrism and R InstaPrism ($r = 1.000000$) with substantially lower memory usage. It runs over an order of magnitude faster on CPU alone (over $11\times$ faster than R BayesPrism and over $50\times$ faster than R InstaPrism) and over two orders of magnitude faster on GPU (over $450\times$ and $370\times$, respectively). Fixed-point tumor-mode deconvolution scales to 5,000 samples in under 1\,s on a single GPU, making Bayesian cell-type deconvolution practical for population-scale bulk RNA-seq cohorts.\\
 \textbf{Availability and implementation:} \texttt{scprism} is installable from PyPI (\texttt{pip install scprism}; GPU support via \texttt{pip install "scprism[torch]"}) with \texttt{GPL-3.0-or-later} source code at \url{https://github.com/adamyhe/scprism}.\\
-\textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
-\textbf{Supplementary information:} Supplementary Methods, Table~S1, and Figures~S1--S2 are included at the end of this preprint.}
+%\textbf{Contact:} \href{mailto:ayhe@stanford.edu}{ayhe@stanford.edu}\\
+\textbf{Supplementary information:} Supplementary Methods, Table~S1, and Figures~S1--S2 are included at the end of this preprint.
+}
 
 \keywords{bulk RNA-seq deconvolution, Bayesian inference, GPU acceleration, Triton, scverse, AnnData}
 
