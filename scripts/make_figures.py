@@ -1083,8 +1083,7 @@ def make_fig2(results_dir: Path, out_dir: Path) -> None:
 
 # ---------------------------------------------------------------------------
 # Main Figure 3: Hybrid fixed-point + MAP-warm-started Gibbs uncertainty
-# (2x3 grid on GRID3: top row = TCGA-GBM parity & runtime;
-#  bottom row = 100k-iter GT burn-in & CV convergence curves)
+# (1-row, 3-square grid on GRID3)
 # ---------------------------------------------------------------------------
 def make_fig3(results_dir: Path, out_dir: Path) -> None:
     b6_path = results_dir / "b6_hybrid_cv.json"
@@ -1094,18 +1093,11 @@ def make_fig3(results_dir: Path, out_dir: Path) -> None:
     b6 = _load_json(b6_path)
     b6_arr = np.load(results_dir / "b6_hybrid_cv_arrays.npz")
     b1 = _load_json(results_dir / "b1_gbm_deconv.json")
-    ws = b6.get("map_warmstart_convergence")
 
     s = GRID3_S
-    if ws is not None:
-        y_bot, y_top = 0.44, 2.54
-        lbl_y_bot = y_bot + s + 0.08
-        lbl_y_top = y_top + s + 0.08
-        fig = plt.figure(figsize=(WIDTH_IN, 4.44))
-    else:
-        y_top = 0.44
-        lbl_y_top = y_top + s + 0.08
-        fig = plt.figure(figsize=(WIDTH_IN, 2.34))
+    y_top = 0.44
+    lbl_y_top = y_top + s + 0.08
+    fig = plt.figure(figsize=(WIDTH_IN, 2.34))
 
     dec_by = {r["label"]: r for r in b6["deconvolution"]}
     emb_by = {r["label"]: r for r in b6["embedding"]}
@@ -1252,135 +1244,179 @@ def make_fig3(results_dir: Path, out_dir: Path) -> None:
     )
     _label_in(fig, "c", GRID3_LBL_X[2], lbl_y_top)
 
-    if ws is not None:
-        # Panel d: Early burn-in trajectory max|theta_t - theta_GT| (log-log)
-        ax_d = _ax_in(fig, GRID3_X[0], y_bot, s, s)
-        for reg_key, reg_lbl, col in [
-            ("deconvolution", "Deconv", C["cobalt"]),
-            ("embedding", "Embed", C["plum"]),
-        ]:
-            traj = ws[reg_key]["trajectory"]
-            iters = np.array([p["iter"] for p in traj], dtype=float)
-            u_m = np.array([p["unif_max_mean"] for p in traj], dtype=float)
-            m_m = np.array([p["map_max_mean"] for p in traj], dtype=float)
-            ax_d.plot(iters, u_m, "--", lw=1.05, color=col, alpha=0.75, label=f"{reg_lbl} unif.")
-            ax_d.plot(iters, m_m, "-", lw=1.35, color=col, label=f"{reg_lbl} MAP")
-        ax_d.axvline(50, color=C["slate_mid"], ls=":", lw=0.75, zorder=0)
-        ax_d.text(44, 2.5e-3, "burn-in\n= 50", fontsize=4.6, color=C["slate_dark"], va="bottom", ha="right")
-        ax_d.set_xscale("log")
-        ax_d.set_yscale("log")
-        ax_d.set_xlim(0.9, 550)
-        ax_d.set_ylim(1.5e-4, 1.8)
-        ax_d.set_xticks([1, 10, 100, 500])
-        ax_d.set_xticklabels(["1", "10", "100", "500"])
-        ax_d.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
-        ax_d.set_xlabel("Gibbs iteration $t$")
-        ax_d.set_ylabel(r"$\max|\theta_t - \theta_{\mathrm{GT}}|$")
-        ax_d.legend(
-            loc="upper right",
+    _save(fig, out_dir, "fig3_hybrid_cv")
+
+
+# ---------------------------------------------------------------------------
+# Supplementary Figure S3: MAP warm-start burn-in & CV convergence vs 100k GT
+# (1-row, 3-square grid on GRID3)
+# ---------------------------------------------------------------------------
+def make_figS3(results_dir: Path, out_dir: Path) -> None:
+    b6_path = results_dir / "b6_hybrid_cv.json"
+    if not b6_path.exists():
+        print(f"Skipping Fig. S3 ({b6_path} not found)")
+        return
+    b6 = _load_json(b6_path)
+    ws = b6.get("map_warmstart_convergence")
+    if ws is None:
+        print("Skipping Fig. S3 (map_warmstart_convergence missing)")
+        return
+
+    s = GRID3_S
+    y_bot = 0.44
+    lbl_y_bot = y_bot + s + 0.08
+    fig = plt.figure(figsize=(WIDTH_IN, 2.34))
+
+    # Panel a: Early burn-in trajectory max|theta_t - theta_GT| (log-log)
+    ax_a = _ax_in(fig, GRID3_X[0], y_bot, s, s)
+    for reg_key, reg_lbl, col in [
+        ("deconvolution", "Deconv", C["cobalt"]),
+        ("embedding", "Embed", C["plum"]),
+    ]:
+        traj = ws[reg_key]["trajectory"]
+        iters = np.array([p["iter"] for p in traj], dtype=float)
+        u_m = np.array([p["unif_max_mean"] for p in traj], dtype=float)
+        m_m = np.array([p["map_max_mean"] for p in traj], dtype=float)
+        ax_a.plot(iters, u_m, "--", lw=1.05, color=col, alpha=0.75, label=f"{reg_lbl} unif.")
+        ax_a.plot(iters, m_m, "-", lw=1.35, color=col, label=f"{reg_lbl} MAP")
+    ax_a.axvline(50, color=C["slate_mid"], ls=":", lw=0.75, zorder=0)
+    ax_a.text(
+        44,
+        2.5e-3,
+        "burn-in\n= 50",
+        fontsize=4.6,
+        color=C["slate_dark"],
+        va="bottom",
+        ha="right",
+    )
+    ax_a.set_xscale("log")
+    ax_a.set_yscale("log")
+    ax_a.set_xlim(0.9, 550)
+    ax_a.set_ylim(1.5e-4, 1.8)
+    ax_a.set_xticks([1, 10, 100, 500])
+    ax_a.set_xticklabels(["1", "10", "100", "500"])
+    ax_a.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
+    ax_a.set_xlabel("Gibbs iteration $t$")
+    ax_a.set_ylabel(r"$\max|\theta_t - \theta_{\mathrm{GT}}|$")
+    ax_a.legend(
+        loc="upper right",
+        fontsize=4.6,
+        handlelength=1.25,
+        labelspacing=0.18,
+        borderpad=0.1,
+    )
+    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y_bot)
+
+    # Panels b & c: CV relative MAE (%) vs chain length L against 100k-iter GT
+    for col_idx, (reg_key, p_lbl, main_col, title_txt, ymax) in enumerate(
+        [
+            ("deconvolution", "b", C["cobalt"], "Deconv CV", 24.0),
+            ("embedding", "c", C["plum"], "Embed CV", 28.0),
+        ],
+        start=1,
+    ):
+        ax = _ax_in(fig, GRID3_X[col_idx], y_bot, s, s)
+        curves = ws[reg_key]["curves"]
+        m_pts = curves["map_b50_th1"]
+        u_pts = curves["unif_half_th2"]
+        ub_pts = curves["unif_b50_th1"]
+
+        Ls = np.array([p["chain_length"] for p in m_pts], dtype=float)
+        m_y = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in m_pts])
+        m_sd = np.array([p["cv_rel_mae_subst_std"] * 100.0 for p in m_pts])
+        u_y = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in u_pts])
+        u_sd = np.array([p["cv_rel_mae_subst_std"] * 100.0 for p in u_pts])
+        ub_min = min(p["cv_rel_mae_subst_mean"] * 100.0 for p in ub_pts)
+
+        # Standard BayesPrism L=1000 uniform baseline
+        base_1000 = float(u_y[Ls == 1000][0])
+        ax.axhline(base_1000, color=C["slate_mid"], ls=":", lw=0.75, zorder=0)
+
+        # Uniform (b=L/2, thin=2) curve (points within visible range)
+        vis = u_y <= ymax * 1.12
+        ax.fill_between(
+            Ls[vis],
+            u_y[vis] - u_sd[vis],
+            u_y[vis] + u_sd[vis],
+            color=C["slate_mid"],
+            alpha=0.14,
+            lw=0,
+        )
+        ax.plot(
+            Ls[vis],
+            u_y[vis],
+            "--s",
+            ms=2.4,
+            lw=1.05,
+            color=C["slate_dark"],
+            label="Unif. (b=L/2, th=2)",
+        )
+
+        # MAP warm-start (b=50, thin=1) curve
+        ax.fill_between(Ls, m_y - m_sd, m_y + m_sd, color=main_col, alpha=0.16, lw=0)
+        ax.plot(
+            Ls,
+            m_y,
+            "-o",
+            ms=2.6,
+            lw=1.35,
+            color=main_col,
+            label="MAP (b=50, th=1)",
+        )
+
+        # Highlight Option A (L=550 default) and Option B (L=1000 tighter CV)
+        y550 = float(m_y[Ls == 550][0])
+        y1000 = float(m_y[Ls == 1000][0])
+        pct_red = (1.0 - y1000 / base_1000) * 100.0
+        ax.scatter([550], [y550], s=22, color=C["teal"], edgecolor="white", lw=0.5, zorder=5)
+        ax.scatter([1000], [y1000], s=22, color=C["crimson"], edgecolor="white", lw=0.5, zorder=5)
+        ax.annotate(
+            "default\nL=550",
+            xy=(550, y550),
+            xytext=(380, 2.3 if reg_key == "deconvolution" else 2.8),
+            ha="center",
+            va="center",
             fontsize=4.6,
-            handlelength=1.25,
+            fontweight="bold",
+            color=C["teal"],
+            arrowprops=dict(arrowstyle="-", color=C["teal"], lw=0.65, shrinkA=1, shrinkB=2.5),
+        )
+        ax.annotate(
+            f"−{pct_red:.0f}%",
+            xy=(1000, y1000),
+            xytext=(840, 1.7 if reg_key == "deconvolution" else 2.2),
+            ha="center",
+            va="center",
+            fontsize=4.7,
+            fontweight="bold",
+            color=C["crimson"],
+            arrowprops=dict(arrowstyle="-", color=C["crimson"], lw=0.65, shrinkA=1, shrinkB=2.5),
+        )
+        ax.text(
+            0.97,
+            0.70,
+            f"Unif. (b=50):\n>{ub_min:.0f}%",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=4.5,
+            color=C["slate_mid"],
+        )
+        ax.set_xlim(60, 1050)
+        ax.set_ylim(0.0, ymax)
+        ax.set_xticks([200, 400, 600, 800, 1000])
+        ax.set_xlabel("Total chain length $L$")
+        ax.set_ylabel(f"{title_txt} rel. MAE (%)")
+        ax.legend(
+            loc="upper right",
+            fontsize=4.5,
+            handlelength=1.15,
             labelspacing=0.18,
             borderpad=0.1,
         )
-        _label_in(fig, "d", GRID3_LBL_X[0], lbl_y_bot)
+        _label_in(fig, p_lbl, GRID3_LBL_X[col_idx], lbl_y_bot)
 
-        # Panels e & f: CV relative MAE (%) vs chain length L against 100k-iter GT
-        for col_idx, (reg_key, p_lbl, main_col, title_txt, ymax) in enumerate(
-            [
-                ("deconvolution", "e", C["cobalt"], "Deconv CV", 24.0),
-                ("embedding", "f", C["plum"], "Embed CV", 28.0),
-            ],
-            start=1,
-        ):
-            ax = _ax_in(fig, GRID3_X[col_idx], y_bot, s, s)
-            curves = ws[reg_key]["curves"]
-            m_pts = curves["map_b50_th1"]
-            u_pts = curves["unif_half_th2"]
-            ub_pts = curves["unif_b50_th1"]
-
-            Ls = np.array([p["chain_length"] for p in m_pts], dtype=float)
-            m_y = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in m_pts])
-            m_sd = np.array([p["cv_rel_mae_subst_std"] * 100.0 for p in m_pts])
-            u_y = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in u_pts])
-            u_sd = np.array([p["cv_rel_mae_subst_std"] * 100.0 for p in u_pts])
-            ub_min = min(p["cv_rel_mae_subst_mean"] * 100.0 for p in ub_pts)
-
-            # Standard BayesPrism L=1000 uniform baseline
-            base_1000 = float(u_y[Ls == 1000][0])
-            ax.axhline(base_1000, color=C["slate_mid"], ls=":", lw=0.75, zorder=0)
-
-            # Uniform (b=L/2, thin=2) curve (points within visible range)
-            vis = u_y <= ymax * 1.12
-            ax.fill_between(
-                Ls[vis], u_y[vis] - u_sd[vis], u_y[vis] + u_sd[vis],
-                color=C["slate_mid"], alpha=0.14, lw=0,
-            )
-            ax.plot(
-                Ls[vis], u_y[vis], "--s", ms=2.4, lw=1.05, color=C["slate_dark"],
-                label="Unif. (b=L/2, th=2)",
-            )
-
-            # MAP warm-start (b=50, thin=1) curve
-            ax.fill_between(Ls, m_y - m_sd, m_y + m_sd, color=main_col, alpha=0.16, lw=0)
-            ax.plot(
-                Ls, m_y, "-o", ms=2.6, lw=1.35, color=main_col,
-                label="MAP (b=50, th=1)",
-            )
-
-            # Highlight Option A (L=550 default) and Option B (L=1000 tighter CV)
-            y550 = float(m_y[Ls == 550][0])
-            y1000 = float(m_y[Ls == 1000][0])
-            pct_red = (1.0 - y1000 / base_1000) * 100.0
-            ax.scatter([550], [y550], s=22, color=C["teal"], edgecolor="white", lw=0.5, zorder=5)
-            ax.scatter([1000], [y1000], s=22, color=C["crimson"], edgecolor="white", lw=0.5, zorder=5)
-            ax.annotate(
-                "default\nL=550",
-                xy=(550, y550),
-                xytext=(380, 2.3 if reg_key == "deconvolution" else 2.8),
-                ha="center",
-                va="center",
-                fontsize=4.6,
-                fontweight="bold",
-                color=C["teal"],
-                arrowprops=dict(arrowstyle="-", color=C["teal"], lw=0.65, shrinkA=1, shrinkB=2.5),
-            )
-            ax.annotate(
-                f"−{pct_red:.0f}%",
-                xy=(1000, y1000),
-                xytext=(840, 1.7 if reg_key == "deconvolution" else 2.2),
-                ha="center",
-                va="center",
-                fontsize=4.7,
-                fontweight="bold",
-                color=C["crimson"],
-                arrowprops=dict(arrowstyle="-", color=C["crimson"], lw=0.65, shrinkA=1, shrinkB=2.5),
-            )
-            ax.text(
-                0.97,
-                0.70,
-                f"Unif. (b=50):\n>{ub_min:.0f}%",
-                transform=ax.transAxes,
-                ha="right",
-                va="top",
-                fontsize=4.5,
-                color=C["slate_mid"],
-            )
-            ax.set_xlim(60, 1050)
-            ax.set_ylim(0.0, ymax)
-            ax.set_xticks([200, 400, 600, 800, 1000])
-            ax.set_xlabel("Total chain length $L$")
-            ax.set_ylabel(f"{title_txt} rel. MAE (%)")
-            ax.legend(
-                loc="upper right",
-                fontsize=4.5,
-                handlelength=1.15,
-                labelspacing=0.18,
-                borderpad=0.1,
-            )
-            _label_in(fig, p_lbl, GRID3_LBL_X[col_idx], lbl_y_bot)
-
-    _save(fig, out_dir, "fig3_hybrid_cv")
+    _save(fig, out_dir, "figS3_map_warmstart")
 
 
 # ---------------------------------------------------------------------------
@@ -1482,6 +1518,7 @@ def main() -> None:
     make_fig3(args.results_dir, args.out_dir)
     make_figS1(args.results_dir, args.out_dir)
     make_figS2(args.results_dir, args.out_dir)
+    make_figS3(args.results_dir, args.out_dir)
     make_tableS1(args.results_dir, args.tables_dir)
 
 
