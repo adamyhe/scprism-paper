@@ -932,7 +932,7 @@ def make_figS2(results_dir: Path, out_dir: Path) -> None:
     ax_b.set_xticks(x)
     ax_b.set_xticklabels([c[0] for c in cfgs], fontsize=5.8)
     ax_b.set_ylim(0, max(keep_mb) * 1.32)
-    ax_b.set_ylabel("Peak host RAM (MB)")
+    ax_b.set_ylabel("Peak Python RAM (MB)")
     ax_b.legend(loc="upper right", fontsize=5.4, handlelength=0.95)
     _label_in(fig, "b", lbl_xs[1], lbl_y_top)
 
@@ -1395,7 +1395,7 @@ def make_figS3(results_dir: Path, out_dir: Path) -> None:
         ax.text(
             0.97,
             0.70,
-            f"Unif. (b=50):\n>{ub_min:.0f}%",
+            f"Unif. (b=50):\n>{int(np.floor(ub_min)):d}%",
             transform=ax.transAxes,
             ha="right",
             va="top",
@@ -1446,7 +1446,7 @@ def make_tableS1(results_dir: Path, tables_dir: Path) -> None:
             tot = rr["timing"]["total"]["median_s"]
             rss = f"{rr['memory']['peak_rss_mb']:,.0f}$^*$"
             lines.append(
-                f"R BayesPrism ({rr['n_cores']}c) & {tot:.1f} & --- & {rss} & --- & Ref. \\\\"
+                f"R BayesPrism ({rr['n_cores']}c) & {tot:,.1f} & --- & {rss} & --- & Ref. \\\\"
             )
             added_r = True
         r_ip_candidates = [
