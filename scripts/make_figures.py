@@ -357,7 +357,7 @@ def _draw_architecture(ax: plt.Axes) -> None:
 
     _draw_matrix_glyph(ax, 1.36, 1.40, 0.86, 0.50, kind="bands", color=C["slate_dark"], seed=2)
     ax.text(1.79, 1.95, "States", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
-    ax.text(1.79, 1.32, r"$\phi_{K \times G}$", ha="center", va="top", fontsize=6.0, color=C["ink"])
+    ax.text(1.79, 1.32, r"$\phi_{K_{\mathrm{state}} \times G}$", ha="center", va="top", fontsize=5.8, color=C["ink"])
 
     _draw_matrix_glyph(ax, 1.36, 0.36, 0.86, 0.52, kind="dense", color=C["slate_dark"], seed=3)
     ax.text(1.79, 0.93, "Bulk", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
@@ -399,7 +399,7 @@ def _draw_architecture(ax: plt.Axes) -> None:
         )
     )
     ax.text(3.67, 1.79, "InstaPrism", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C["teal"], zorder=4)
-    ax.text(3.67, 1.60, "GEMM / graph", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
+    ax.text(3.67, 1.60, "Fixed-point", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
 
     # Centered "or" divider pill between mutually exclusive solvers
     ax.plot([3.12, 3.46], [1.32, 1.32], color=C["slate_light"], lw=0.7, zorder=3)
@@ -421,11 +421,11 @@ def _draw_architecture(ax: plt.Axes) -> None:
         )
     )
     ax.text(3.67, 1.01, "BayesPrism", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C["cobalt"], zorder=4)
-    ax.text(3.67, 0.82, "Numba / Triton", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
+    ax.text(3.67, 0.82, "Gibbs sampling", ha="center", va="center", fontsize=5.5, color=C["ink"], zorder=4)
 
     # Crossed-out 3D tensor annotation cleanly below the solver container (applies to both solvers)
-    _draw_crossed_cube(ax, 3.06, 0.24, 0.20)
-    ax.text(3.40, 0.36, r"no $N \times G \times K$", ha="left", va="center", fontsize=5.6, fontweight="bold", color=C["crimson"])
+    _draw_crossed_cube(ax, 2.98, 0.24, 0.20)
+    ax.text(3.31, 0.36, r"no $N \times G \times K_{\mathrm{state}}$", ha="left", va="center", fontsize=5.3, fontweight="bold", color=C["crimson"])
 
     # Single stem out of solver container -> symmetric fork to BOTH Z_gt and Z_{ng,mal}
     out_x = 4.64
@@ -445,7 +445,7 @@ def _draw_architecture(ax: plt.Axes) -> None:
     arrow(5.80, 0.64, 6.26, 0.64, color=C["crimson"])
 
     _draw_matrix_glyph(ax, 6.32, 1.34, 0.88, 0.48, kind="bands", color=C["slate_dark"], seed=6)
-    ax.text(6.76, 1.88, "SIMD MAP", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["ochre"])
+    ax.text(6.76, 1.88, "MAP", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=C["ochre"])
     ax.text(6.76, 1.26, r"$\psi_{\mathrm{env}}$ (shared)", ha="center", va="top", fontsize=5.8, color=C["ink"])
 
     _draw_matrix_glyph(ax, 6.32, 0.42, 0.88, 0.46, kind="dense", color=C["crimson"], seed=7)
@@ -459,12 +459,12 @@ def _draw_architecture(ax: plt.Axes) -> None:
 
     # Zone 4: Final pass + optional conditional EM embedding
     _draw_matrix_glyph(ax, 8.58, 1.22, 0.90, 0.62, kind="fractions", color=C["slate_dark"], seed=8)
-    ax.text(9.03, 1.90, "Final pass", ha="center", va="bottom", fontsize=5.8, color=C["slate_mid"])
+    ax.text(9.03, 1.90, "Final (FP / Gibbs)", ha="center", va="bottom", fontsize=5.6, color=C["slate_mid"])
     ax.text(9.03, 1.14, r"$\theta_f, \theta_{\mathrm{cv}}$", ha="center", va="top", fontsize=6.2, color=C["ink"])
 
-    ax.text(10.06, 1.62, "AnnData", ha="center", va="center", fontsize=5.5, fontweight="bold", color=C["slate_dark"])
-    ax.text(10.06, 1.44, r"$Z$ / markers", ha="center", va="center", fontsize=5.3, color=C["slate_mid"])
-    arrow(9.52, 1.53, 9.68, 1.53, color=C["slate_mid"], ls=":")
+    ax.text(10.09, 1.62, "AnnData", ha="center", va="center", fontsize=5.4, fontweight="bold", color=C["slate_dark"])
+    ax.text(10.09, 1.44, r"cell-type $Z$", ha="center", va="center", fontsize=5.0, color=C["slate_mid"])
+    arrow(9.52, 1.53, 9.66, 1.53, color=C["slate_mid"], ls=":")
 
     arrow(9.03, 0.92, 9.03, 0.74, color=C["plum"], ls="--")
     ax.add_patch(
@@ -475,7 +475,7 @@ def _draw_architecture(ax: plt.Axes) -> None:
         )
     )
     ax.text(9.49, 0.52, "Conditional EM", ha="center", va="center", fontsize=6.0, fontweight="bold", color=C["plum"], zorder=4)
-    ax.text(9.49, 0.34, r"Fixed-point / Gibbs ($\eta, \omega$)", ha="center", va="center", fontsize=5.3, color=C["ink"], zorder=4)
+    ax.text(9.49, 0.34, r"Fixed-point / Gibbs ($\eta, \omega, \omega_{\mathrm{cv}}$)", ha="center", va="center", fontsize=5.1, color=C["ink"], zorder=4)
 
 
 # ---------------------------------------------------------------------------
@@ -1278,7 +1278,7 @@ def make_figS3(results_dir: Path, out_dir: Path) -> None:
         u_m = np.array([p["unif_max_mean"] for p in traj], dtype=float)
         m_m = np.array([p["map_max_mean"] for p in traj], dtype=float)
         ax_a.plot(iters, u_m, "--", lw=1.05, color=col, alpha=0.75, label=f"{reg_lbl} unif.")
-        ax_a.plot(iters, m_m, "-", lw=1.35, color=col, label=f"{reg_lbl} MAP")
+        ax_a.plot(iters, m_m, "-", lw=1.35, color=col, label=f"{reg_lbl} FP")
     ax_a.axvline(50, color=C["slate_mid"], ls=":", lw=0.75, zorder=0)
     ax_a.text(
         44,
@@ -1361,7 +1361,7 @@ def make_figS3(results_dir: Path, out_dir: Path) -> None:
             ms=2.6,
             lw=1.35,
             color=main_col,
-            label="MAP (b=50, th=1)",
+            label="FP (b=50, th=1)",
         )
 
         # Highlight Option A (L=550 default) and Option B (L=1000 tighter CV)
