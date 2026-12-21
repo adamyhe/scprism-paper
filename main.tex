@@ -78,7 +78,7 @@
   \addcontentsline{toc}{section}{Supplementary Information}%
 }
 
-\title{GPU-accelerated Bayesian bulk RNA-seq deconvolution at population scale}
+\title{GPU-accelerated Bayesian bulk RNA-seq deconvolution and tumor-program inference}
 
 \author{%
   Adam Y. He\textsuperscript{1,\dag,*}\orcidlink{0000-0003-2084-6970} \quad
@@ -109,7 +109,7 @@
 % \linenumbers
 
 \begin{abstract}
-Reference-based Bayesian deconvolution with BayesPrism resolves cell-type composition, cell-type-specific expression, posterior uncertainty, and shared malignant gene programs from bulk RNA-seq, but Markov chain Monte Carlo sampling and large intermediate allocation arrays limit scalability on biobank cohorts. InstaPrism accelerates point estimation through a deterministic fixed-point approximation, but omits posterior uncertainty and tumor-program inference. Neither R package supports GPU acceleration or integration with the popular Python-based scverse ecosystem. Here we present scprism, a GPU-accelerated Python package uniting Gibbs sampling and fixed-point deconvolution with three advances: streaming accumulation eliminating three-dimensional allocation arrays, deterministic tumor-program embedding, and warm-started hybrid uncertainty estimation. On TCGA glioblastoma, scprism matches reference R implementations while accelerating GPU deconvolution over 500-fold and embedding 60-fold. On a single GPU, scprism deconvolves 4,288 GTEx v8 and 1,095 TCGA breast cancer samples with posterior uncertainty in under a minute, accurately capturing cellular composition, tissue pathology, and malignant gene programs.
+Reference-based Bayesian deconvolution with BayesPrism resolves cell-type composition, cell-type-specific expression, posterior uncertainty, and shared malignant gene programs from bulk RNA-seq, but Markov chain Monte Carlo sampling and large intermediate allocation arrays limit scalability on biobank cohorts. InstaPrism accelerates point estimation through a deterministic fixed-point approximation, but omits posterior uncertainty and tumor-program inference. Neither R package supports GPU acceleration or integration with the popular Python-based scverse ecosystem. Here we present scprism, a GPU-accelerated Python package uniting Gibbs sampling and fixed-point deconvolution with three advances: streaming accumulation eliminating three-dimensional allocation arrays, deterministic tumor-program embedding, and warm-started hybrid uncertainty estimation. On a 169-tumor TCGA glioblastoma benchmark, scprism matches reference R implementations while accelerating GPU deconvolution over 500-fold and embedding 60-fold. On a single GPU, scprism deconvolves 4,288 GTEx v8 and 1,095 TCGA breast cancer samples with posterior uncertainty in under a minute, accurately capturing cellular composition, tissue pathology, and malignant gene programs.
 \end{abstract}
 
 %% ============================================================================
