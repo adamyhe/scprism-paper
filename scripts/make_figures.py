@@ -1134,7 +1134,7 @@ def make_figED2(results_dir: Path, out_dir: Path) -> None:
         mask = (bp_th >= 1e-4) & np.isfinite(bp_cv) & np.isfinite(hv) & (bp_cv > 0) & (hv > 0)
         m_act = dec_by[lbl]["cv_vs_full_bp_cuda"]["active_1e4"]
         m_sub = dec_by[lbl]["cv_vs_full_bp_cuda"]["substantial_005"]
-        ax_e.scatter(bp_cv[mask], hv[mask], s=5.5, alpha=0.45, color=col, marker=mk, edgecolors="none", rasterized=True, label=f"{name} ($\\rho$={m_act['spearman_rho']:.3f}, {m_sub['median_ratio']:.2f})")
+        ax_e.scatter(bp_cv[mask], hv[mask], s=5.5, alpha=0.45, color=col, marker=mk, edgecolors="none", rasterized=True, label=f"{name} ($\\rho$={m_act['spearman_rho']:.3f}, ratio={m_sub['median_ratio']:.2f})")
     ax_e.plot([3e-4, 3.0], [3e-4, 3.0], "--", lw=0.65, color=C["slate_mid"], zorder=0)
     ax_e.set_xscale("log")
     ax_e.set_yscale("log")
@@ -1156,7 +1156,7 @@ def make_figED2(results_dir: Path, out_dir: Path) -> None:
         mask = (eb_om >= 1e-4) & np.isfinite(eb_cv) & np.isfinite(hv) & (eb_cv > 0) & (hv > 0)
         m_act = emb_by[lbl]["cv_vs_full_gibbs_cuda"]["active_1e4"]
         m_sub = emb_by[lbl]["cv_vs_full_gibbs_cuda"]["substantial_005"]
-        ax_f.scatter(eb_cv[mask], hv[mask], s=5.5, alpha=0.45, color=col, marker=mk, edgecolors="none", rasterized=True, label=f"{name} ($\\rho$={m_act['spearman_rho']:.3f}, {m_sub['median_ratio']:.2f})")
+        ax_f.scatter(eb_cv[mask], hv[mask], s=5.5, alpha=0.45, color=col, marker=mk, edgecolors="none", rasterized=True, label=f"{name} ($\\rho$={m_act['spearman_rho']:.3f}, ratio={m_sub['median_ratio']:.2f})")
     ax_f.plot([3e-4, 3.0], [3e-4, 3.0], "--", lw=0.65, color=C["slate_mid"], zorder=0)
     ax_f.set_xscale("log")
     ax_f.set_yscale("log")
@@ -1217,7 +1217,7 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     cv7 = b7["parity"]["hybrid_cuda_vs_full_gibbs_cv"]
     ax_a.text(
         0.04, 0.95,
-        f"$\\rho={cv7['active_1e4']['spearman_rho']:.3f}$\nmed={cv7['substantial_005']['median_ratio']:.3f}",
+        f"$\\rho={cv7['active_1e4']['spearman_rho']:.3f}$\nratio={cv7['substantial_005']['median_ratio']:.3f}",
         transform=ax_a.transAxes, va="top", ha="left", fontsize=5.1, color=C["ink"],
     )
     ax_a.set_xscale("log")
@@ -1246,7 +1246,7 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ax_b.set_xticks([0.0, 0.2, 0.4, 0.6])
     ax_b.set_yticks(yb)
     ax_b.set_yticklabels([r["label"] for r in hp_pairs], fontsize=4.4)
-    ax_b.set_xlabel("Rank-biserial $r$ (noted vs. rest)")
+    ax_b.set_xlabel("Rank-biserial $r$")
     _label_in(fig, "b", GRID3_LBL_X[1], lbl_y_top)
 
     # Panel c: BRCA 20-cycle Hybrid vs Full Gibbs omega_cv
@@ -1260,7 +1260,7 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ecv8 = b8["embedding"]["parity"]["hybrid_cuda_vs_full_gibbs_omega_cv"]
     ax_c.text(
         0.04, 0.95,
-        f"$\\rho={ecv8['active_1e4']['spearman_rho']:.3f}$\nmed={ecv8['substantial_005']['median_ratio']:.3f}",
+        f"$\\rho={ecv8['active_1e4']['spearman_rho']:.3f}$\nratio={ecv8['substantial_005']['median_ratio']:.3f}",
         transform=ax_c.transAxes, va="top", ha="left", fontsize=5.1, color=C["ink"],
     )
     ax_c.set_xscale("log")

@@ -131,7 +131,7 @@ Here we introduce scprism, a Python package that unifies Gibbs sampling and dete
 \textbf{c}, Full 3D vs. streaming memory on TCGA-GBM and GTEx v8 Stage-1 $Z$.
 \textbf{d}, Absolute fraction differences vs. R InstaPrism ($\theta^{(0)}$) and R BayesPrism ($\theta_f$; boxes: IQR, bars: median, points: maxima).
 \textbf{e}, 20-cycle fixed-point vs. Gibbs GPU embedding program weights $\omega$.
-\textbf{f}, Burn-in distance to 100,000-iteration Gibbs ground truth across all 169 tumors (10-seed mean) for uniform (dashed) vs. fixed-point (FP, solid) starts; dotted line marks \texttt{burn\_in=50}.
+\textbf{f}, Burn-in distance to 100,000-iteration Gibbs ground truth across all 169 tumors (10-seed mean) for uniform (dashed) vs. fixed-point (FP, solid) starts.
 \textbf{g}, Posterior CV relative MAE ($\ge 0.05$ entries) vs. chain length $L$ for FP warm-starting ($b=50$) vs. uniform half-burn-in Gibbs ($b=L/2$; dotted line, $L=1{,}000$ deconvolution baseline).}
 \label{fig:method}
 \end{figure}
@@ -214,7 +214,7 @@ In hybrid mode (\texttt{compute\_cv=True}), scprism runs fixed-point inference t
 
 \textbf{TCGA-GBM ($N=169$).} Reference and bulk counts follow the published TCGA-GBM \cite{Brennan2013-lu} and Yuan et al. \cite{Yuan2018-bt} benchmark from \cite{Chu2022-yx} ($G=16{,}145$, $K_{\mathrm{state}}=73$, $C=6$, tumor mode). To benchmark warm-start convergence, we evaluated all 169 tumors against a 100,000-iteration exact GPU Gibbs reference (10,000 burn-in; 90,000 retained draws; split-half CV $\rho \ge 0.9998$, relative MAE $\le 1.2\%$) across 10 seeds and chain lengths $L \in [100, 1{,}000]$.
 
-\textbf{GTEx v8 ($N=4{,}288$).} We paired the Eraslan et al. 8-tissue snRNA-seq atlas \cite{Eraslan2022-al} (209,126 nuclei, raw integer counts, 44 cell types, 114 tissue-specific cell states) with all 4,288 GTEx v8 bulk RNA-seq samples \cite{GTEx-Consortium2020-ty} matching the same eight \texttt{SMTSD} tissue sites (16,495 shared protein-coding genes after standard gene cleanup and outlier filtering). For within-tissue validation, we audited all eight recurring ($n \ge 20$) pathology annotations in independent GTEx H\&E notes (\texttt{SMPTHNTS}) with a direct cell-type correspondence (Extended Data Fig.~\ref{fig:ED3}b), comparing noted versus remaining samples of the same tissue by two-sided Mann--Whitney $U$, rank-biserial $r$, and Benjamini--Hochberg FDR. To construct 4-fold leave-donor-out pseudobulks, we summed raw snRNA-seq counts per held-out donor--tissue pair (25 pairs across 16 donors) while building each fold's reference exclusively from the remaining donors. We assessed uncertainty calibration via the Spearman correlation between posterior standard deviation ($\hat{\theta}\cdot\theta_{\mathrm{cv}}$) and $|\hat{\theta} - \theta_{\mathrm{true}}|$.
+\textbf{GTEx v8 ($N=4{,}288$).} We paired the Eraslan et al. 8-tissue snRNA-seq atlas \cite{Eraslan2022-al} (209,126 nuclei, raw integer counts, 44 cell types, 114 tissue-specific cell states) with all 4,288 GTEx v8 bulk RNA-seq samples \cite{GTEx-Consortium2020-ty} matching the same eight \texttt{SMTSD} tissue sites (16,495 shared protein-coding genes after standard gene cleanup and outlier filtering). For within-tissue validation, we audited all eight recurring ($n \ge 20$) pathology annotations in independent GTEx H\&E notes (\texttt{SMPTHNTS}) with a direct cell-type correspondence (Extended Data Fig.~\ref{fig:ED3}b), comparing samples annotated for each pathology against unannotated samples from the same tissue by two-sided Mann--Whitney $U$, rank-biserial $r$, and Benjamini--Hochberg FDR. To construct 4-fold leave-donor-out pseudobulks, we summed raw snRNA-seq counts per held-out donor--tissue pair (25 pairs across 16 donors) while building each fold's reference exclusively from the remaining donors. We assessed uncertainty calibration via the Spearman correlation between posterior standard deviation ($\hat{\theta}\cdot\theta_{\mathrm{cv}}$) and $|\hat{\theta} - \theta_{\mathrm{true}}|$.
 
 \textbf{TCGA-BRCA ($N=1{,}095$ primary tumors).} We paired the Wu et al. breast-cancer scRNA-seq atlas \cite{Wu2021-ya} (GSE176078; 100,064 cells, 9 major cell types with malignant key \texttt{Cancer Epithelial}, 29 minor states) with TCGA-BRCA STAR bulk counts \cite{Cancer-Genome-Atlas-Network2012-ec} from UCSC Xena (inverted from $\log_2(\text{count}+1)$ to integers; 1,095 primary tumors with clinical annotations \cite{Parker2009-uy}; 15,933 shared protein-coding genes). We evaluated quantitative accuracy and uncertainty calibration using 5-fold leave-patient-out pseudobulks across all 26 Wu et al. patients, excluding held-out patients from each fold's reference.
 
@@ -260,10 +260,10 @@ The authors declare no competing interests.
 \includegraphics[width=\textwidth]{figED1_gbm_parity_embedding.pdf}
 \caption{\textbf{TCGA-GBM R BayesPrism parity, CV calibration, and hybrid concordance ($N=169$, $C=6$, $K_{\mathrm{prog}}=5$).}
 \textbf{a}, Final $\theta_f$ for scprism Gibbs (GPU) vs. R BayesPrism.
-\textbf{b}, Posterior CV ratio $\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ ($\theta \ge 0.05$, $n=392$; boxes: IQR, bars and printed numbers: medians, whiskers: 5th--95th percentiles).
-\textbf{c}, CPU (8t) and GPU Gibbs $\theta_{\mathrm{cv}}$ vs. R BayesPrism ($\theta \ge 10^{-4}$, $n=892$).
+\textbf{b}, Posterior CV ratio $\theta_{\mathrm{cv,scprism}} / \theta_{\mathrm{cv,R}}$ ($\theta \ge 0.05$, $n=392$; boxes: IQR, bars: medians, whiskers: 5th--95th percentiles).
+\textbf{c}, CPU and GPU Gibbs $\theta_{\mathrm{cv}}$ vs. R BayesPrism ($\theta \ge 10^{-4}$, $n=892$).
 \textbf{d}, 20-cycle fixed-point vs. Gibbs GPU program profiles $\log(1+10^6\eta)$.
-\textbf{e--f}, Default CPU and GPU hybrid (\texttt{burn\_in=50}, \texttt{chain\_length=550}, \texttt{thinning=1}) vs. full Gibbs CVs for $\theta_{\mathrm{cv}}$ ($n=892$; \textbf{e}) and $\omega_{\mathrm{cv}}$ ($n=778$; \textbf{f}; active $\ge 10^{-4}$; legends give active Spearman $\rho$ and median CV ratio for entries $\ge 0.05$). Dashed lines in \textbf{a}, \textbf{c}--\textbf{f} show $y=x$.}
+\textbf{e--f}, Default CPU and GPU hybrid vs. full Gibbs CVs for $\theta_{\mathrm{cv}}$ ($n=892$; \textbf{e}) and $\omega_{\mathrm{cv}}$ ($n=778$; \textbf{f}; $\ge 10^{-4}$). Dashed lines show $y=x$.}
 \label{fig:ED1}
 \end{figure}
 
@@ -273,7 +273,7 @@ The authors declare no competing interests.
 \caption{\textbf{Cohort scaling, batched expression reconstruction, and sparse CSR ingestion.}
 \textbf{a--b}, Tumor-mode wall time (\textbf{a}; dashed guide, $O(N)$) and peak GPU VRAM (\textbf{b}) across $N=50\text{--}5{,}000$ ($G=16{,}145$, $K_{\mathrm{state}}=73$).
 \textbf{c}, Batched \texttt{rebuild\_cell\_type\_z} vs. per-type \texttt{get\_exp} loop across 1--6 requested cell types on TCGA-GBM.
-\textbf{d--e}, Sparse CSR \texttt{Prism.from\_counts} wall time (\textbf{d}) and peak Python RAM (\textbf{e}) for synthetic ($G=20{,}000$, $\sim$5\% nonzero) and real GTEx ($M=209\text{k}$) and BRCA ($M=100\text{k}$) references.}
+\textbf{d--e}, Sparse CSR \texttt{Prism.from\_counts} wall time (\textbf{d}) and peak Python RAM (\textbf{e}) on synthetic ($G=20{,}000$, $\sim$5\% nonzero) and real GTEx/BRCA references.}
 \label{fig:ED2}
 \end{figure}
 
@@ -282,11 +282,11 @@ The authors declare no competing interests.
 \includegraphics[width=\textwidth]{figED3_real_cohort_validation.pdf}
 \caption{\textbf{Orthogonal clinical, histological, and CV validation on GTEx v8 and TCGA-BRCA.}
 \textbf{a}, Full-cohort GTEx hybrid vs. GPU Gibbs $\theta_{\mathrm{cv}}$ ($N=4{,}288$, $\theta \ge 10^{-4}$).
-\textbf{b}, Within-tissue GTEx H\&E pathology audit across all eight recurring ($n \ge 20$) tissue--pathology pairs (noted vs. remaining samples of the same tissue; luminal epithelial for breast and prostate, alveolar macrophages for lung macrophage, summed immune for pneumonia and esophageal inflammation, fibroblasts for lung and heart fibrosis; rank-biserial $r$ and two-sided Mann--Whitney $U$ BH-FDR: $^{**}<0.01$, $^{***}<10^{-3}$, ns: not significant).
-\textbf{c}, BRCA 20-cycle hybrid vs. GPU Gibbs $\omega_{\mathrm{cv}}$ ($N=1{,}095$, $\omega \ge 10^{-4}$; insets in \textbf{a} and \textbf{c} report active $\rho$ and median CV ratio for entries $\ge 0.05$).
-\textbf{d}, PanCanAtlas DNA ABSOLUTE purity vs. inferred Cancer Epithelial RNA fraction ($n=1{,}046$; matches full GPU Gibbs at $\rho=0.476$).
-\textbf{e}, Histologic shift (median $\Delta\theta$, ILC $n=203$ minus IDC $n=783$; red: higher in ILC, blue: higher in IDC; two-sided Mann--Whitney $U$ BH-FDR $^{***}<10^{-3}$; non-malignant renormalization in Methods).
-\textbf{f}, TCGA-BRCA Kaplan--Meier overall survival ($n=1{,}079$, 151 events) split at median lymphocyte infiltration (B cells + T cells + plasmablasts; $n=540$ high vs. $n=539$ low; bands: Greenwood 95\% CIs; inset: two-sided log-rank $p$ and age-adjusted Cox HR per s.d.). Dashed lines in \textbf{a}, \textbf{c}, \textbf{d} show $y=x$.}
+\textbf{b}, Within-tissue GTEx H\&E audit across all eight recurring ($n \ge 20$) pathology annotations (annotated vs. unannotated samples from the same tissue; luminal epithelial for breast/prostate, alveolar macrophages for lung macrophage, immune for pneumonia/inflammation, fibroblasts for fibrosis; two-sided Mann--Whitney $U$ BH-FDR: $^{**}<0.01$, $^{***}<10^{-3}$, ns: not significant).
+\textbf{c}, BRCA 20-cycle hybrid vs. GPU Gibbs $\omega_{\mathrm{cv}}$ ($N=1{,}095$, $\omega \ge 10^{-4}$).
+\textbf{d}, PanCanAtlas DNA ABSOLUTE purity vs. inferred Cancer Epithelial fraction ($n=1{,}046$; matches full GPU Gibbs at $\rho=0.476$).
+\textbf{e}, Histologic shift (median $\Delta\theta$, ILC $n=203$ minus IDC $n=783$; two-sided Mann--Whitney $U$ BH-FDR $^{***}<10^{-3}$; renormalization control in Methods).
+\textbf{f}, TCGA-BRCA Kaplan--Meier overall survival ($n=1{,}079$, 151 events) split at median lymphocyte infiltration (B cells + T cells + plasmablasts; $n=540$ vs. $539$; bands: Greenwood 95\% CIs; two-sided log-rank and age-adjusted Cox PH per s.d.). Dashed lines show $y=x$.}
 \label{fig:ED3}
 \end{figure}
 
@@ -294,8 +294,8 @@ The authors declare no competing interests.
 \centering
 \includegraphics[width=\textwidth]{figED4_synthetic_ground_truth.pdf}
 \caption{\textbf{Multi-regime synthetic ground truth and real-cohort uncertainty calibration.}
-\textbf{a--c}, Synthetic pseudobulks ($N=100$, $G=5{,}000$) across three regimes comparing fixed-point, exact Gibbs, and approximate Poisson-allocation Gibbs (GPU): final $\theta_f$ Pearson $r$ (\textbf{a}), RMSE (\textbf{b}), and Spearman $\rho$ between posterior SD and $|\hat{\theta}_f - \theta_{\mathrm{true}}|$ ($\theta_{\mathrm{true}} \ge 0.02$; \textbf{c}).
-\textbf{d--e}, Hybrid posterior SD vs. $|\hat{\theta}_f - \theta_{\mathrm{true}}|$ ($\hat{\theta}_f \ge 10^{-4}$) in held-out GTEx leave-donor-out (\textbf{d}) and TCGA-BRCA leave-patient-out (\textbf{e}) real-cell pseudobulks (black points: quartile medians).}
+\textbf{a--c}, Synthetic pseudobulks ($N=100$, $G=5{,}000$) comparing fixed-point, exact Gibbs, and approximate Poisson-allocation Gibbs (GPU): final $\theta_f$ Pearson $r$ (\textbf{a}), RMSE (\textbf{b}), and posterior SD vs. $|\hat{\theta}_f - \theta_{\mathrm{true}}|$ Spearman $\rho$ ($\theta_{\mathrm{true}} \ge 0.02$; \textbf{c}).
+\textbf{d--e}, Hybrid posterior SD vs. $|\hat{\theta}_f - \theta_{\mathrm{true}}|$ ($\hat{\theta}_f \ge 10^{-4}$) in held-out GTEx leave-donor-out (\textbf{d}) and TCGA-BRCA leave-patient-out (\textbf{e}) pseudobulks.}
 \label{fig:ED4}
 \end{figure}
 
