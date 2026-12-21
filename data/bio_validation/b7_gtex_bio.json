@@ -1,0 +1,137 @@
+{
+  "histopathology": {
+    "systematic_pairs": [
+      {
+        "key": "breast_gynecomast_luminal",
+        "label": "Breast: gynecomastoid",
+        "cell_type": "Luminal ep.",
+        "site": "Breast - Mammary Tissue",
+        "n_pos": 86,
+        "n_neg": 373,
+        "median_pos": 0.053670454770326614,
+        "median_neg": 0.0,
+        "rank_biserial_r": 0.5003429141467672,
+        "p_value": 1.3144353223480341e-14,
+        "fdr": 1.0515482578784273e-13
+      },
+      {
+        "key": "breast_hyperplasia_luminal",
+        "label": "Breast: hyperplasia",
+        "cell_type": "Luminal ep.",
+        "site": "Breast - Mammary Tissue",
+        "n_pos": 61,
+        "n_neg": 398,
+        "median_pos": 0.05785597488284111,
+        "median_neg": 0.0,
+        "rank_biserial_r": 0.46272345333223486,
+        "p_value": 5.701383337554906e-10,
+        "fdr": 1.7919420756283942e-09
+      },
+      {
+        "key": "lung_macrophage_alvmac",
+        "label": "Lung: macrophage",
+        "cell_type": "Alv. mac.",
+        "site": "Lung",
+        "n_pos": 85,
+        "n_neg": 493,
+        "median_pos": 0.06075293570756912,
+        "median_neg": 0.039484940469264984,
+        "rank_biserial_r": 0.4189237561150221,
+        "p_value": 6.719782783606478e-10,
+        "fdr": 1.7919420756283942e-09
+      },
+      {
+        "key": "lung_pneumonia_immune",
+        "label": "Lung: pneumonia",
+        "cell_type": "Immune",
+        "site": "Lung",
+        "n_pos": 58,
+        "n_neg": 520,
+        "median_pos": 0.23136748532366624,
+        "median_neg": 0.18672993315697006,
+        "rank_biserial_r": 0.3663793103448276,
+        "p_value": 4.658400903253842e-06,
+        "fdr": 9.316801806507684e-06
+      },
+      {
+        "key": "lung_fibrosis_fibroblast",
+        "label": "Lung: fibrosis",
+        "cell_type": "Fibroblast",
+        "site": "Lung",
+        "n_pos": 94,
+        "n_neg": 484,
+        "median_pos": 0.1641799956560135,
+        "median_neg": 0.13484320789575577,
+        "rank_biserial_r": 0.24419729206963248,
+        "p_value": 0.0001775761362051475,
+        "fdr": 0.00025817643437804974
+      },
+      {
+        "key": "heart_fibrosis_fibroblast",
+        "label": "Heart: fibrosis",
+        "cell_type": "Fibroblast",
+        "site": "Heart - Left Ventricle",
+        "n_pos": 154,
+        "n_neg": 278,
+        "median_pos": 0.02867165207862854,
+        "median_neg": 0.005344635108485818,
+        "rank_biserial_r": 0.2127207325049052,
+        "p_value": 0.0001936323257835373,
+        "fdr": 0.00025817643437804974
+      },
+      {
+        "key": "eso_inflam_immune",
+        "label": "Eso. muc.: inflam.",
+        "cell_type": "Immune",
+        "site": "Esophagus - Mucosa",
+        "n_pos": 23,
+        "n_neg": 532,
+        "median_pos": 0.012824556645249174,
+        "median_neg": 0.0041969569771129756,
+        "rank_biserial_r": 0.3725073553448839,
+        "p_value": 0.0024773463612284027,
+        "fdr": 0.002831252984261032
+      },
+      {
+        "key": "prostate_hyperplasia_luminal",
+        "label": "Prostate: hyperplasia",
+        "cell_type": "Luminal ep.",
+        "site": "Prostate",
+        "n_pos": 59,
+        "n_neg": 186,
+        "median_pos": 0.3341825604438782,
+        "median_neg": 0.2583363950252533,
+        "rank_biserial_r": 0.08201202843083655,
+        "p_value": 0.3432612000039156,
+        "fdr": 0.3432612000039156
+      }
+    ],
+    "n_significant_fdr05": 7,
+    "n_total_pairs": 8,
+    "muscle_fat_pct_adipocyte": {
+      "n": 422,
+      "spearman_rho": 0.23438449765567432,
+      "p_value": 1.1240461623616737e-06
+    },
+    "breast_fat_pct_adipocyte": {
+      "n": 63,
+      "spearman_rho": 0.33056993648771893,
+      "p_value": 0.008142189389851747
+    }
+  },
+  "ldo_pseudobulk": {
+    "n_pairs": 25,
+    "n_donors": 16,
+    "n_cell_types": 44,
+    "accuracy": {
+      "pearson_r": 0.8383209412032946,
+      "spearman_rho": 0.536169300676171,
+      "rmse": 0.046980060032940196,
+      "mae": 0.012597198328152334,
+      "median_abs_diff": 8.687281933816848e-07,
+      "p99_abs_diff": 0.2121743094791586,
+      "max_abs_diff": 0.8021350091782026
+    },
+    "uncertainty_error_spearman_rho": 0.5717562562388399
+  }
+}

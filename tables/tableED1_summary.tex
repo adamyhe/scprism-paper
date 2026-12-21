@@ -1,0 +1,33 @@
+\begin{table}[t]
+\caption{\textbf{Benchmark summary across three real bulk RNA-seq cohorts.} Median wall time ($n=3$ post-warmup repeats; R BayesPrism $n=1$), peak allocated GPU VRAM, and parity/validation metrics (Ryzen~7~9800X3D, 8 CPU threads; RTX~5080, 16\,GB VRAM). All non-R rows are scprism modes; GTEx Gibbs (GPU) uses streaming \texttt{keep\_cell\_type\_z=False}. $^*$Parent R RSS (4,781\,MB) excludes 8 workers; $^\dagger$fastest R InstaPrism core count (4 cores).}\label{tab:ED1}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Cohort & Method & Time (s) & VRAM (MB) & Concordance / validation \\
+\midrule
+TCGA-GBM ($N=169$, & R BayesPrism (8c)$^*$ & 3,669.9 & --- & Reference (R-BP) \\
+$G=16{,}145$, $K=73$, & R InstaPrism (4c)$^\dagger$ & 34.66 & --- & Reference (R-IP) \\
+$C=6$, tumor) & Fixed-point (CPU, 8t) & 0.906 & --- & $\max|\Delta|=2.7\times 10^{-14}$ vs. R-IP \\
+ & Fixed-point (GPU) & 0.057 & 77 & $\max|\Delta|=2.8\times 10^{-7}$ vs. R-IP \\
+ & Hybrid CV (GPU) & 0.500 & 77 & $\theta_f$ $r=0.999999$; CV $\rho=0.994$ vs. R-BP \\
+ & Gibbs (CPU, 8t) & 319.0 & --- & $r=1.000000$ vs. R-BP (758\,MB RSS) \\
+ & Gibbs (GPU) & 6.508 & 170 & $r=1.000000$ vs. R-BP ($564\times$) \\
+ & Embed Fixed-point / Hybrid CV / Gibbs (GPU, 20 cyc) & 0.493 / 1.352 / 29.79 & 45 / 45 / 33 & $\omega$ $r=0.99992$; $\omega_{\mathrm{cv}}$ $\rho=0.987$ \\
+\midrule
+GTEx v8 ($N=4{,}288$, & Fixed-point (CPU, 8t) & 39.69 & --- & $r=1.000000$ vs. GPU \\
+$G=16{,}495$, $K=114$, & Fixed-point (GPU) & 1.495 & 431 & $r=0.9998$ vs. Gibbs ($119\times$) \\
+$C=44$, non-tumor, & Hybrid CV (GPU) & 38.21 & 431 & LDO $r=0.838$; H\&E 7/8 $\mathrm{FDR}<0.01$; CV $\rho=0.968$ \\
+209k nuclei CSR) & Gibbs (GPU, stream $Z$) & 177.5 & 311 & 5.8\,MB $Z_{gt}$ (vs. 24.9\,GB 3D $Z$) \\
+\midrule
+TCGA-BRCA ($N=1{,}095$, & Fixed-point (CPU, 8t / GPU) & 2.702 / 0.365 & --- / 192 & $\theta_f$ $r=0.9977$ vs. Gibbs; LPO $r=0.950$ \\
+$G=15{,}933$, $K=29$, & Hybrid CV (GPU) & 4.462 & 225 & ABSOLUTE $\rho=0.484$; Lym Cox HR $0.77$ ($p=0.024$) \\
+$C=9$, $K_{\mathrm{prog}}=5$, & Gibbs (GPU) & 23.74 & 283 & $\theta_f$ $r=0.9978$ vs. Hybrid; CV $\rho=0.986$ \\
+100k cells CSR) & Embed Fixed-point CPU (8t) / GPU (20 cyc) & 21.60 / 1.470 & --- / 196 & $\omega$ $r=0.99996$; $\log\eta$ $r=0.99983$ \\
+ & Embed Hybrid CV / Gibbs (GPU, 20 cyc) & 7.347 / 209.3 & 196 / 162 & ILC P1 $p<10^{-34}$; $\omega_{\mathrm{cv}}$ $\rho=0.992$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

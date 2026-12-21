@@ -2,3 +2,8 @@ main.synctex.gz
 main.out
 main.log
 main.aux
+main.bbl
+main.blg
+main.fdb_latexmk
+main.fls
+scripts/__pycache__/
