@@ -498,9 +498,9 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     y_r2 = 0.44
     lbl_r1 = y_r1 + h_row + 0.08
     lbl_r2 = y_r2 + h_row + 0.08
-    col_x = (1.14, 3.24, 5.14)
-    col_w = (1.42, 1.38, 1.36)
-    col_lbl_x = (0.04, 2.66, 4.68)
+    col_x = (0.94, 3.14, 5.30)
+    col_w = (1.52, 1.52, 1.52)
+    col_lbl_x = (0.04, 2.60, 4.76)
 
     # Panel b: TCGA-GBM wall times (deconvolution vs R + 20-cycle embedding)
     ax_b = _ax_in(fig, col_x[0], y_r1, col_w[0], h_row)
@@ -514,10 +514,10 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     )
     items = [
         ("Fixed-point (GPU)", emb_by["fp_cuda"]["timing"]["median_s"], C["teal"], False),
-        ("Hybrid CV (GPU)", emb_by["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"], False),
+        ("Hybrid (GPU)", emb_by["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"], False),
         ("Gibbs (GPU)", emb_by["full_gibbs_exact_cuda"]["timing"]["median_s"], C["cobalt"], False),
         ("Fixed-point (GPU)", b1_by["instaprism_cuda"]["timing"]["total"]["median_s"], C["teal"], False),
-        ("Hybrid CV (GPU)", dec_by["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"], False),
+        ("Hybrid (GPU)", dec_by["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"], False),
         ("Gibbs (GPU)", b1_by["bayesprism_exact_cuda_triton"]["timing"]["total"]["median_s"], C["cobalt"], False),
         ("R InstaPrism (CPU)", best_r_ip["timing"]["total"]["median_s"], "#E2E8F0", True),
         ("R BayesPrism (CPU)", r_by["r_bayesprism_maxit500_8t"]["timing"]["total"]["median_s"], "#E2E8F0", True),
@@ -719,18 +719,18 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     b8_bio = _load_json(bio_dir / "b8_brca_bio.json")
     b8_bio_arr = np.load(bio_dir / "b8_brca_bio_arrays.npz", allow_pickle=True)
 
-    fig = plt.figure(figsize=(WIDTH_IN, 4.30))
+    fig = plt.figure(figsize=(WIDTH_IN, 4.48))
 
     # Strict unified 2x3 vertical column grid (aligned left spines & panel letters)
     h_row = 1.48
-    y_bot = 0.46
-    y_top = 2.48
+    y_bot = 0.64
+    y_top = 2.66
     lbl_y_bot = y_bot + h_row + 0.08
     lbl_y_top = y_top + h_row + 0.08
 
-    col_x = (1.10, 3.24, 5.14)
-    col_w = (1.36, 1.38, 1.36)
-    col_lbl_x = (0.04, 2.66, 4.72)
+    col_x = (0.82, 2.92, 5.02)
+    col_w = (1.46, 1.48, 1.48)
+    col_lbl_x = (0.04, 2.40, 4.54)
 
     def _draw_box(ax: plt.Axes, pos: float, vals: np.ndarray, col: str, width: float = 0.46) -> float:
         q10, q25, q50, q75, q90 = np.percentile(vals, [10, 25, 50, 75, 90])
@@ -750,7 +750,7 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     b7_rows = {r["label"]: r for r in b7["rows"]}
     gtex_items = [
         ("Fixed-point (GPU)", b7_rows["instaprism_cuda"]["timing"]["median_s"], C["teal"]),
-        ("Hybrid CV (GPU)", b7_rows["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
+        ("Hybrid (GPU)", b7_rows["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
         ("Fixed-point (CPU)", b7_rows["instaprism_cpu_8t"]["timing"]["median_s"], C["slate_dark"]),
         ("Gibbs (GPU)", b7_rows["bayesprism_exact_cuda"]["timing"]["median_s"], C["cobalt"]),
     ]
@@ -789,39 +789,27 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ax_b.set_xticks([0, 0.5, 1.0])
     ax_b.set_yticks([0, 0.5, 1.0])
     ax_b.set_xlabel("Held-out true RNA frac.")
-    ax_b.set_ylabel("Hybrid CV (GPU) inferred")
+    ax_b.set_ylabel("Hybrid inferred RNA frac.")
     _label_in(fig, "b", col_lbl_x[1], lbl_y_top)
 
-    # Panel c: Full 4,288-sample GTEx Hybrid vs Full BayesPrism GPU theta_f
-    ax_c = _ax_in(fig, col_x[2], y_top, col_w[2], h_row)
-    th_hyb = b7_arr["hybrid_exact_cuda__theta_final"].ravel()
-    th_bp = b7_arr["bayesprism_exact_cuda__theta_final"].ravel()
-    rng = np.random.default_rng(0)
-    keep = np.where((th_bp > 0.02) | (th_hyb > 0.02))[0]
-    rest = np.where((th_bp <= 0.02) & (th_hyb <= 0.02))[0]
-    pick = np.concatenate([keep, rng.choice(rest, size=min(4000, len(rest)), replace=False)])
-    ax_c.scatter(th_bp[pick], th_hyb[pick], s=2.8, alpha=0.22, color=C["plum"], edgecolors="none", rasterized=True)
-    ax_c.plot([0, 1], [0, 1], "--", lw=0.7, color=C["slate_mid"], zorder=0)
-    p7_th = b7["parity"]["hybrid_cuda_vs_full_gibbs_theta"]
-    p7_cv = b7["parity"]["hybrid_cuda_vs_full_gibbs_cv"]
-    ax_c.text(
-        0.05,
-        0.95,
-        f"$r = {p7_th['pearson_r']:.4f}$\n"
-        f"RMSE = {p7_th['rmse']:.4f}\n"
-        f"CV $\\rho = {p7_cv['substantial_005']['spearman_rho']:.3f}$",
-        transform=ax_c.transAxes,
-        va="top",
-        ha="left",
-        fontsize=5.0,
-        color=C["ink"],
-    )
-    ax_c.set_xlim(-0.02, 1.02)
-    ax_c.set_ylim(-0.02, 1.02)
-    ax_c.set_xticks([0, 0.5, 1.0])
-    ax_c.set_yticks([0, 0.5, 1.0])
-    ax_c.set_xlabel(r"Gibbs (GPU) $\theta_f$")
-    ax_c.set_ylabel(r"Hybrid CV (GPU) $\theta_f$")
+    # Panel c: Systematic GTEx within-tissue H&E pathology audit (all 8 frequent pairs, BH-FDR)
+    ax_c = _ax_in(fig, 5.46, y_top, 1.44, h_row)
+    hp_pairs = sorted(b7_bio["histopathology"]["systematic_pairs"], key=lambda r: r["rank_biserial_r"])
+    yc = np.arange(len(hp_pairs))
+    for i, r in enumerate(hp_pairs):
+        rv = r["rank_biserial_r"]
+        fdr = r["fdr"]
+        col = C["teal"] if fdr < 0.05 else C["slate_light"]
+        ax_c.barh(i, rv, height=0.62, color=col, alpha=0.88)
+        stars = "***" if fdr < 1e-3 else ("**" if fdr < 1e-2 else ("*" if fdr < 0.05 else "ns"))
+        ax_c.text(rv + 0.015, i, stars, va="center", ha="left", fontsize=4.6, color=C["ink"] if fdr < 0.05 else C["slate_mid"])
+    ax_c.axvline(0.0, color=C["slate_dark"], lw=0.65)
+    ax_c.set_xlim(0.0, 0.72)
+    ax_c.set_xticks([0.0, 0.2, 0.4, 0.6])
+    ax_c.set_yticks(yc)
+    hp_lbl_map = {"Eso. muc.: inflam.": "Esophagus: inflammation"}
+    ax_c.set_yticklabels([hp_lbl_map.get(r["label"], r["label"]) for r in hp_pairs], fontsize=4.4)
+    ax_c.set_xlabel("Rank-biserial $r$")
     _label_in(fig, "c", col_lbl_x[2], lbl_y_top)
 
     # --- ROW 1: TCGA-BRCA ---
@@ -831,10 +819,10 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     b8_emb = {r["label"]: r for r in b8["embedding"]["rows"]}
     brca_items = [
         ("Fixed-point (GPU)", b8_emb["fp_cuda"]["timing"]["median_s"], C["teal"]),
-        ("Hybrid CV (GPU)", b8_emb["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
+        ("Hybrid (GPU)", b8_emb["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
         ("Gibbs (GPU)", b8_emb["full_gibbs_exact_cuda"]["timing"]["median_s"], C["cobalt"]),
         ("Fixed-point (GPU)", b8_dec["instaprism_cuda"]["timing"]["median_s"], C["teal"]),
-        ("Hybrid CV (GPU)", b8_dec["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
+        ("Hybrid (GPU)", b8_dec["hybrid_exact_cuda"]["timing"]["median_s"], C["plum"]),
         ("Gibbs (GPU)", b8_dec["bayesprism_exact_cuda"]["timing"]["median_s"], C["cobalt"]),
     ]
     yd = np.array([0, 1, 2, 3.6, 4.6, 5.6], dtype=float)
@@ -876,14 +864,14 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ax_e.set_xticks([0, 0.5, 1.0])
     ax_e.set_yticks([0, 0.5, 1.0])
     ax_e.set_xlabel("Held-out true RNA frac.")
-    ax_e.set_ylabel("Hybrid CV (GPU) inferred")
+    ax_e.set_ylabel("Hybrid inferred RNA frac.")
     _label_in(fig, "e", col_lbl_x[1], lbl_y_bot)
 
     # Panel f: Unsupervised 5-program malignant marker heatmap (true biological states)
     ax_f = _ax_in(fig, col_x[2], y_bot, col_w[2], h_row)
     markers_map = b8_bio["program_markers_log_cpm"]
     prog_order = [0, 1, 2, 3, 4]
-    prog_labels = ["P0\nLum", "P1\nSec/H2", "P2\nBasal", "P3\nEMT", "P4\nNeuro"]
+    prog_labels = ["P0 Luminal", "P1 Secretory/HER2", "P2 Basal", "P3 EMT/Proliferation", "P4 Neuroendocrine"]
     gene_order = [
         "ESR1", "PGR", "FOXA1",
         "SCGB2A2", "ERBB2", "GRB7",
@@ -894,7 +882,7 @@ def make_fig2(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     mat = np.array([[markers_map[g][p] for p in prog_order] for g in gene_order], dtype=float)
     im = ax_f.imshow(mat, aspect="auto", cmap="YlGnBu", vmin=0.0, vmax=9.5, interpolation="nearest")
     ax_f.set_xticks(np.arange(len(prog_order)))
-    ax_f.set_xticklabels(prog_labels, fontsize=4.6)
+    ax_f.set_xticklabels(prog_labels, fontsize=4.6, rotation=35, ha="right", rotation_mode="anchor")
     ax_f.set_yticks(np.arange(len(gene_order)))
     ax_f.set_yticklabels(gene_order, fontsize=4.4, style="italic")
     ax_f.tick_params(axis="both", length=1.5)
@@ -990,29 +978,29 @@ def make_figED1(results_dir: Path, out_dir: Path) -> None:
     ax_c.set_ylabel("Rebuild time (ms)")
     _label_in(fig, "c", GRID3_LBL_X[2], lbl_y_top)
 
-    # Row 1 (2 symmetrically centered panels): Sparse CSR collapse time & RAM
-    sp = b2["reference_collapse"]
+    # Row 1 (2 symmetrically centered panels): Real-atlas sparse CSR collapse time & RAM (N=100 bulk)
+    sweep = b2["reference_collapse_real_sweep"]
+    gt_sw = sweep["GTEx"]
+    br_sw = sweep["BRCA"]
     x_d, x_e = 1.48, 4.18
     ax_d = _ax_in(fig, x_d, y_bot, s, s)
-    ax_d.plot([r["M_cells"] / 1e3 for r in sp], [r["seconds"] for r in sp], "-o", ms=3.0, lw=1.3, color=C["slate_dark"], label="Synth (5% nnz)")
-    ax_d.scatter([b7["sparse_collapse"]["n_nuclei"] / 1e3], [b7["sparse_collapse"]["collapse_s"]], s=26, marker="*", color=C["teal"], zorder=5, label="GTEx (209k)")
-    ax_d.scatter([b8["sparse_collapse"]["n_cells"] / 1e3], [b8["sparse_collapse"]["collapse_s"]], s=26, marker="*", color=C["crimson"], zorder=5, label="BRCA (100k)")
-    ax_d.set_xlim(-5, 268)
-    ax_d.set_ylim(0, 2.0)
-    ax_d.set_xlabel(r"scRNA cells $M$ ($\times 10^3$)")
+    ax_d.plot([r["M_cells"] / 1e3 for r in gt_sw], [r["seconds"] for r in gt_sw], "-o", ms=3.2, lw=1.35, color=C["teal"], label="GTEx (4.9% nonzero, 114 states)")
+    ax_d.plot([r["M_cells"] / 1e3 for r in br_sw], [r["seconds"] for r in br_sw], "-s", ms=3.0, lw=1.35, color=C["crimson"], label="BRCA (9.3% nonzero, 29 states)")
+    ax_d.set_xlim(-5, 222)
+    ax_d.set_ylim(0, 1.05)
+    ax_d.set_xlabel(r"Reference cells/nuclei $M$ ($\times 10^3$)")
     ax_d.set_ylabel("CSR collapse time (s)")
-    ax_d.legend(loc="upper left", fontsize=4.9, handlelength=1.0, borderpad=0.1)
+    ax_d.legend(loc="upper left", fontsize=4.5, handlelength=1.2, labelspacing=0.22, borderpad=0.1)
     _label_in(fig, "d", x_d - 0.50, lbl_y_bot)
 
     ax_e = _ax_in(fig, x_e, y_bot, s, s)
-    ax_e.plot([r["M_cells"] / 1e3 for r in sp], [r["tracemalloc_peak_mb"] for r in sp], "-s", ms=3.0, lw=1.3, color=C["ochre"], label="Synth (5% nnz)")
-    ax_e.scatter([b7["sparse_collapse"]["n_nuclei"] / 1e3], [b7["sparse_collapse"]["collapse_tracemalloc_peak_mb"]], s=26, marker="*", color=C["teal"], zorder=5, label="GTEx (209k)")
-    ax_e.scatter([b8["sparse_collapse"]["n_cells"] / 1e3], [b8["sparse_collapse"]["collapse_tracemalloc_peak_mb"]], s=26, marker="*", color=C["crimson"], zorder=5, label="BRCA (100k)")
-    ax_e.set_xlim(-5, 268)
-    ax_e.set_ylim(0, 720)
-    ax_e.set_xlabel(r"scRNA cells $M$ ($\times 10^3$)")
+    ax_e.plot([r["M_cells"] / 1e3 for r in gt_sw], [r["tracemalloc_peak_mb"] for r in gt_sw], "-o", ms=3.2, lw=1.35, color=C["teal"], label="GTEx (4.9% nonzero, 114 states)")
+    ax_e.plot([r["M_cells"] / 1e3 for r in br_sw], [r["tracemalloc_peak_mb"] for r in br_sw], "-s", ms=3.0, lw=1.35, color=C["crimson"], label="BRCA (9.3% nonzero, 29 states)")
+    ax_e.set_xlim(-5, 222)
+    ax_e.set_ylim(0, 100)
+    ax_e.set_xlabel(r"Reference cells/nuclei $M$ ($\times 10^3$)")
     ax_e.set_ylabel("Collapse RAM (MB)")
-    ax_e.legend(loc="upper left", fontsize=4.9, handlelength=1.0, borderpad=0.1)
+    ax_e.legend(loc="upper left", fontsize=4.5, handlelength=1.2, labelspacing=0.22, borderpad=0.1)
     _label_in(fig, "e", x_e - 0.50, lbl_y_bot)
 
     _save(fig, out_dir, "figED2_scaling_sparse")
@@ -1143,7 +1131,7 @@ def make_figED2(results_dir: Path, out_dir: Path) -> None:
     ax_e.set_xticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_e.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_e.set_xlabel(r"Full Gibbs $\theta_{\mathrm{cv}}$")
-    ax_e.set_ylabel(r"Hybrid CV $\theta_{\mathrm{cv}}$")
+    ax_e.set_ylabel(r"Hybrid $\theta_{\mathrm{cv}}$")
     ax_e.legend(loc="lower right", fontsize=4.3, markerscale=1.0, handletextpad=0.15, labelspacing=0.18, borderpad=0.05)
     _label_in(fig, "e", GRID3_LBL_X[1], lbl_y_bot)
 
@@ -1165,7 +1153,7 @@ def make_figED2(results_dir: Path, out_dir: Path) -> None:
     ax_f.set_xticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_f.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_f.set_xlabel(r"20-cyc Gibbs $\omega_{\mathrm{cv}}$")
-    ax_f.set_ylabel(r"Hybrid CV $\omega_{\mathrm{cv}}$")
+    ax_f.set_ylabel(r"Hybrid $\omega_{\mathrm{cv}}$")
     ax_f.legend(loc="lower right", fontsize=4.3, markerscale=1.0, handletextpad=0.15, labelspacing=0.18, borderpad=0.05)
     _label_in(fig, "f", GRID3_LBL_X[2], lbl_y_bot)
 
@@ -1204,49 +1192,53 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
         exp = int(np.floor(np.log10(p)))
         return f"$p<10^{{{exp+1}}}$"
 
-    # Panel a: GTEx full 4,288-sample Hybrid vs Full Gibbs theta_cv
+    # Panel a: GTEx full 4,288-sample Hybrid vs Full Gibbs theta_f
     ax_a = _ax_in(fig, GRID3_X[0], y_top, s, s)
+    th_hyb = b7_arr["hybrid_exact_cuda__theta_final"].ravel()
+    th_bp = b7_arr["bayesprism_exact_cuda__theta_final"].ravel()
+    keep = np.where((th_bp > 0.02) | (th_hyb > 0.02))[0]
+    rest = np.where((th_bp <= 0.02) & (th_hyb <= 0.02))[0]
+    pick_a = np.concatenate([keep, rng.choice(rest, size=min(4000, len(rest)), replace=False)])
+    ax_a.scatter(th_bp[pick_a], th_hyb[pick_a], s=2.8, alpha=0.22, color=C["plum"], edgecolors="none", rasterized=True)
+    ax_a.plot([0, 1], [0, 1], "--", lw=0.7, color=C["slate_mid"], zorder=0)
+    p7_th = b7["parity"]["hybrid_cuda_vs_full_gibbs_theta"]
+    ax_a.text(
+        0.04, 0.95,
+        f"$r={p7_th['pearson_r']:.4f}$\nRMSE={p7_th['rmse']:.4f}",
+        transform=ax_a.transAxes, va="top", ha="left", fontsize=5.1, color=C["ink"],
+    )
+    ax_a.set_xlim(-0.02, 1.02)
+    ax_a.set_ylim(-0.02, 1.02)
+    ax_a.set_xticks([0, 0.5, 1.0])
+    ax_a.set_yticks([0, 0.5, 1.0])
+    ax_a.set_xlabel(r"GTEx Gibbs (GPU) $\theta_f$")
+    ax_a.set_ylabel(r"Hybrid (GPU) $\theta_f$")
+    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y_top)
+
+    # Panel b: GTEx full 4,288-sample Hybrid vs Full Gibbs theta_cv
+    ax_b = _ax_in(fig, GRID3_X[1], y_top, s, s)
     bp_th = b7_arr["bayesprism_exact_cuda__theta_final"]
     bp_cv = b7_arr["bayesprism_exact_cuda__theta_cv"]
     hy_cv = b7_arr["hybrid_exact_cuda__theta_cv"]
     mask = (bp_th >= 1e-4) & np.isfinite(bp_cv) & np.isfinite(hy_cv) & (bp_cv > 0) & (hy_cv > 0)
     idx = np.flatnonzero(mask)
-    pick = rng.choice(idx, size=min(12000, len(idx)), replace=False)
-    ax_a.scatter(bp_cv.ravel()[pick], hy_cv.ravel()[pick], s=2.8, alpha=0.22, color=C["plum"], edgecolors="none", rasterized=True)
-    ax_a.plot([3e-4, 5.0], [3e-4, 5.0], "--", lw=0.7, color=C["slate_mid"], zorder=0)
+    pick_b = rng.choice(idx, size=min(12000, len(idx)), replace=False)
+    ax_b.scatter(bp_cv.ravel()[pick_b], hy_cv.ravel()[pick_b], s=2.8, alpha=0.22, color=C["plum"], edgecolors="none", rasterized=True)
+    ax_b.plot([3e-4, 5.0], [3e-4, 5.0], "--", lw=0.7, color=C["slate_mid"], zorder=0)
     cv7 = b7["parity"]["hybrid_cuda_vs_full_gibbs_cv"]
-    ax_a.text(
+    ax_b.text(
         0.04, 0.95,
         f"$\\rho={cv7['active_1e4']['spearman_rho']:.3f}$\nratio={cv7['substantial_005']['median_ratio']:.3f}",
-        transform=ax_a.transAxes, va="top", ha="left", fontsize=5.1, color=C["ink"],
+        transform=ax_b.transAxes, va="top", ha="left", fontsize=5.1, color=C["ink"],
     )
-    ax_a.set_xscale("log")
-    ax_a.set_yscale("log")
-    ax_a.set_xlim(3e-4, 5.0)
-    ax_a.set_ylim(3e-4, 5.0)
-    ax_a.set_xticks([1e-3, 1e-2, 1e-1, 1.0])
-    ax_a.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
-    ax_a.set_xlabel(r"GTEx Gibbs (GPU) $\theta_{\mathrm{cv}}$")
-    ax_a.set_ylabel(r"Hybrid CV (GPU) $\theta_{\mathrm{cv}}$")
-    _label_in(fig, "a", GRID3_LBL_X[0], lbl_y_top)
-
-    # Panel b: Systematic GTEx within-tissue H&E pathology audit (all 8 frequent pairs, BH-FDR)
-    ax_b = _ax_in(fig, GRID3_X[1] + 0.24, y_top, s - 0.22, s)
-    hp_pairs = sorted(b7_bio["histopathology"]["systematic_pairs"], key=lambda r: r["rank_biserial_r"])
-    yb = np.arange(len(hp_pairs))
-    for i, r in enumerate(hp_pairs):
-        rv = r["rank_biserial_r"]
-        fdr = r["fdr"]
-        col = C["teal"] if fdr < 0.05 else C["slate_light"]
-        ax_b.barh(i, rv, height=0.62, color=col, alpha=0.88)
-        stars = "***" if fdr < 1e-3 else ("**" if fdr < 1e-2 else ("*" if fdr < 0.05 else "ns"))
-        ax_b.text(rv + 0.015, i, stars, va="center", ha="left", fontsize=4.6, color=C["ink"] if fdr < 0.05 else C["slate_mid"])
-    ax_b.axvline(0.0, color=C["slate_dark"], lw=0.65)
-    ax_b.set_xlim(0.0, 0.72)
-    ax_b.set_xticks([0.0, 0.2, 0.4, 0.6])
-    ax_b.set_yticks(yb)
-    ax_b.set_yticklabels([r["label"] for r in hp_pairs], fontsize=4.4)
-    ax_b.set_xlabel("Rank-biserial $r$")
+    ax_b.set_xscale("log")
+    ax_b.set_yscale("log")
+    ax_b.set_xlim(3e-4, 5.0)
+    ax_b.set_ylim(3e-4, 5.0)
+    ax_b.set_xticks([1e-3, 1e-2, 1e-1, 1.0])
+    ax_b.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
+    ax_b.set_xlabel(r"GTEx Gibbs (GPU) $\theta_{\mathrm{cv}}$")
+    ax_b.set_ylabel(r"Hybrid (GPU) $\theta_{\mathrm{cv}}$")
     _label_in(fig, "b", GRID3_LBL_X[1], lbl_y_top)
 
     # Panel c: BRCA 20-cycle Hybrid vs Full Gibbs omega_cv
@@ -1270,7 +1262,7 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ax_c.set_xticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_c.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_c.set_xlabel(r"BRCA 20-cyc Gibbs $\omega_{\mathrm{cv}}$")
-    ax_c.set_ylabel(r"Hybrid CV (GPU) $\omega_{\mathrm{cv}}$")
+    ax_c.set_ylabel(r"Hybrid (GPU) $\omega_{\mathrm{cv}}$")
     _label_in(fig, "c", GRID3_LBL_X[2], lbl_y_top)
 
     # Panel d: BRCA PanCanAtlas DNA ABSOLUTE purity vs inferred Cancer Epithelial (n=1,046)
@@ -1290,20 +1282,20 @@ def make_figED3(results_dir: Path, bio_dir: Path, out_dir: Path) -> None:
     ax_d.set_xticks([0, 0.5, 1.0])
     ax_d.set_yticks([0, 0.5, 1.0])
     ax_d.set_xlabel("DNA ABSOLUTE purity")
-    ax_d.set_ylabel("Inferred Cancer Ep.")
+    ax_d.set_ylabel("Inferred Cancer Epithelial fraction")
     _label_in(fig, "d", GRID3_LBL_X[0], lbl_y_bot)
 
     # Panel e: ALL 9 BRCA cell types ILC vs IDC median shift (BH-FDR)
-    ax_e = _ax_in(fig, GRID3_X[1] + 0.16, y_bot, s - 0.14, s)
+    ax_e = _ax_in(fig, GRID3_X[1] + 0.24, y_bot, s - 0.22, s)
     ilc_cts = b8_bio["ilc_vs_idc"]["cell_types"]
     ct_short = {
-        "Cancer Epithelial": "Cancer ep.",
-        "Normal Epithelial": "Normal ep.",
+        "Cancer Epithelial": "Cancer epithelial",
+        "Normal Epithelial": "Normal epithelial",
         "Endothelial": "Endothelial",
         "CAFs": "CAFs",
         "Myeloid": "Myeloid",
-        "T-cells": "T-cells",
-        "B-cells": "B-cells",
+        "T-cells": "T cells",
+        "B-cells": "B cells",
         "PVL": "PVL",
         "Plasmablasts": "Plasmablasts",
     }
@@ -1526,23 +1518,23 @@ def make_tableED1(results_dir: Path, tables_dir: Path) -> None:
         f"$G=16{{,}}145$, $K=73$, & R InstaPrism (4c)$^\\dagger$ & {_f_s(best_r_ip['timing']['total']['median_s'])} & --- & Reference (R-IP) \\\\",
         f"$C=6$, tumor) & Fixed-point (CPU, 8t) & {_f_s(b1_by['instaprism_cpu_8t']['timing']['total']['median_s'])} & --- & $\\max|\\Delta|=2.7\\times 10^{{-14}}$ vs. R-IP \\\\",
         f" & Fixed-point (GPU) & {_f_s(b1_by['instaprism_cuda']['timing']['total']['median_s'])} & {b1_by['instaprism_cuda']['memory']['peak_vram_alloc_mb']:.0f} & $\\max|\\Delta|=2.8\\times 10^{{-7}}$ vs. R-IP \\\\",
-        f" & Hybrid CV (GPU) & {_f_s(dec6['hybrid_exact_cuda']['timing']['median_s'])} & {dec6['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.999999$; CV $\\rho=0.994$ vs. R-BP \\\\",
+        f" & Hybrid (GPU) & {_f_s(dec6['hybrid_exact_cuda']['timing']['median_s'])} & {dec6['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.999999$; CV $\\rho=0.994$ vs. R-BP \\\\",
         f" & Gibbs (CPU, 8t) & {_f_s(b1_by['bayesprism_exact_numpy_8t']['timing']['total']['median_s'])} & --- & $r=1.000000$ vs. R-BP (758\\,MB RSS) \\\\",
         f" & Gibbs (GPU) & {_f_s(b1_by['bayesprism_exact_cuda_triton']['timing']['total']['median_s'])} & {b1_by['bayesprism_exact_cuda_triton']['memory']['peak_vram_alloc_mb']:.0f} & $r=1.000000$ vs. R-BP ($564\\times$) \\\\",
-        f" & Embed Fixed-point / Hybrid CV / Gibbs (GPU, 20 cyc) & {_f_s(emb6['fp_cuda']['timing']['median_s'])} / {_f_s(emb6['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(emb6['full_gibbs_exact_cuda']['timing']['median_s'])} & 45 / 45 / 33 & $\\omega$ $r=0.99992$; $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.987$ \\\\",
+        f" & Embed Fixed-point / Hybrid / Gibbs (GPU, 20 cyc) & {_f_s(emb6['fp_cuda']['timing']['median_s'])} / {_f_s(emb6['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(emb6['full_gibbs_exact_cuda']['timing']['median_s'])} & 45 / 45 / 33 & $\\omega$ $r=0.99992$; $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.987$ \\\\",
         r"\midrule",
         # GTEx v8
         f"GTEx v8 ($N=4{{,}}288$, & Fixed-point (CPU, 8t) & {_f_s(b7_by['instaprism_cpu_8t']['timing']['median_s'])} & --- & $r=1.000000$ vs. GPU \\\\",
         f"$G=16{{,}}495$, $K=114$, & Fixed-point (GPU) & {_f_s(b7_by['instaprism_cuda']['timing']['median_s'])} & {b7_by['instaprism_cuda']['peak_vram_alloc_mb']:.0f} & $r=0.9998$ vs. Gibbs (${b7_by['bayesprism_exact_cuda']['timing']['median_s'] / b7_by['instaprism_cuda']['timing']['median_s']:.0f}\\times$) \\\\",
-        f"$C=44$, non-tumor, & Hybrid CV (GPU) & {_f_s(b7_by['hybrid_exact_cuda']['timing']['median_s'])} & {b7_by['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & LDO $r=0.838$; H\\&E 7/8 $\\mathrm{{FDR}}<0.01$; CV $\\rho=0.968$ \\\\",
+        f"$C=44$, non-tumor, & Hybrid (GPU) & {_f_s(b7_by['hybrid_exact_cuda']['timing']['median_s'])} & {b7_by['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & LDO $r=0.838$; H\\&E 7/8 $\\mathrm{{FDR}}<0.01$; CV $\\rho=0.968$ \\\\",
         f"209k nuclei CSR) & Gibbs (GPU, stream $Z$) & {_f_s(b7_by['bayesprism_exact_cuda']['timing']['median_s'])} & {b7_by['bayesprism_exact_cuda']['peak_vram_alloc_mb']:.0f} & 5.8\\,MB $Z_{{gt}}$ (vs. 24.9\\,GB 3D $Z$) \\\\",
         r"\midrule",
         # TCGA-BRCA
         f"TCGA-BRCA ($N=1{{,}}095$, & Fixed-point (CPU, 8t / GPU) & {_f_s(b8_dec['instaprism_cpu_8t']['timing']['median_s'])} / {_f_s(b8_dec['instaprism_cuda']['timing']['median_s'])} & --- / {b8_dec['instaprism_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.9977$ vs. Gibbs; LPO $r=0.950$ \\\\",
-        f"$G=15{{,}}933$, $K=29$, & Hybrid CV (GPU) & {_f_s(b8_dec['hybrid_exact_cuda']['timing']['median_s'])} & {b8_dec['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & ABSOLUTE $\\rho=0.484$; Lym Cox HR $0.77$ ($p=0.024$) \\\\",
+        f"$G=15{{,}}933$, $K=29$, & Hybrid (GPU) & {_f_s(b8_dec['hybrid_exact_cuda']['timing']['median_s'])} & {b8_dec['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & ABSOLUTE $\\rho=0.484$; Lym Cox HR $0.77$ ($p=0.024$) \\\\",
         f"$C=9$, $K_{{\\mathrm{{prog}}}}=5$, & Gibbs (GPU) & {_f_s(b8_dec['bayesprism_exact_cuda']['timing']['median_s'])} & {b8_dec['bayesprism_exact_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.9978$ vs. Hybrid; CV $\\rho=0.986$ \\\\",
         f"100k cells CSR) & Embed Fixed-point CPU (8t) / GPU (20 cyc) & {_f_s(b8_emb['fp_cpu_8t']['timing']['median_s'])} / {_f_s(b8_emb['fp_cuda']['timing']['median_s'])} & --- / 196 & $\\omega$ $r=0.99996$; $\\log\\eta$ $r=0.99983$ \\\\",
-        f" & Embed Hybrid CV / Gibbs (GPU, 20 cyc) & {_f_s(b8_emb['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(b8_emb['full_gibbs_exact_cuda']['timing']['median_s'])} & 196 / 162 & ILC P1 $p<10^{{-34}}$; $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.992$ \\\\",
+        f" & Embed Hybrid / Gibbs (GPU, 20 cyc) & {_f_s(b8_emb['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(b8_emb['full_gibbs_exact_cuda']['timing']['median_s'])} & 196 / 162 & ILC P1 $p<10^{{-34}}$; $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.992$ \\\\",
         r"\bottomrule",
         r"\end{tabular}%",
         r"}",
