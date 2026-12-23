@@ -1,0 +1,11 @@
+name = "scprism_proofs"
+version = "0.1.0"
+defaultTargets = ["SupplementaryNote1"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.20.0"
+
+[[lean_lib]]
+name = "SupplementaryNote1"

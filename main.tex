@@ -104,14 +104,14 @@
 % \linenumbers
 
 \begin{abstract}
-Reference-based Bayesian deconvolution with BayesPrism resolves cell-type composition, cell-type-specific expression, posterior uncertainty, and shared malignant gene programs from bulk RNA-seq, but Markov chain Monte Carlo sampling and three-dimensional allocation arrays limit biobank scalability. InstaPrism accelerates point estimation via deterministic fixed-point updates, but omits posterior uncertainty and tumor-program inference. Neither R package supports GPU acceleration or Python scverse integration. Here we present scprism, a GPU-accelerated Python package uniting Gibbs sampling and fixed-point deconvolution with streaming sufficient-statistic accumulation, deterministic tumor-program embedding, and warm-started hybrid uncertainty estimation. On 169 TCGA glioblastoma tumors, scprism matches reference R implementations while accelerating GPU deconvolution over 500-fold relative to R BayesPrism and R InstaPrism and GPU embedding 60-fold relative to GPU Gibbs. On a single GPU, scprism deconvolves 4,288 GTEx v8 and 1,095 TCGA breast cancer samples with posterior uncertainty in under a minute, capturing composition, tissue pathology, and malignant programs.
+Reference-based Bayesian deconvolution with BayesPrism resolves cell-type composition, cell-type-specific expression, posterior uncertainty, and shared malignant gene programs from bulk RNA-seq, but Markov chain Monte Carlo sampling and three-dimensional allocation arrays limit biobank scalability. InstaPrism accelerates point estimation via deterministic fixed-point updates, but omits posterior uncertainty and tumor-program inference. Neither R package supports GPU acceleration or Python scverse integration. Here we present scprism, a GPU-accelerated Python package uniting Gibbs sampling and fixed-point deconvolution with streaming sufficient-statistic accumulation, deterministic tumor-program embedding, and warm-started hybrid uncertainty estimation. On 169 TCGA glioblastoma tumors, scprism matches reference R implementations while accelerating GPU deconvolution over 500-fold relative to R BayesPrism and R InstaPrism. On a single GPU, scprism's hybrid mode deconvolves 4,288 GTEx v8 samples in under a minute and resolves cell-type composition and malignant programs across 1,095 TCGA breast cancer tumors in seconds, capturing tissue pathology and tumor biology at population scale.
 \end{abstract}
 
 %% ============================================================================
 %% MAIN TEXT (target: 1,000--1,500 words; unheaded Nature Brief Comm. opening)
 %% ============================================================================
 
-Bulk RNA-seq remains the primary transcriptomic assay across clinical and population cohorts, where phenotypic, histological, and survival annotations span thousands of donors at scales impractical for single-cell RNA-seq (scRNA-seq). However, bulk measurements average expression across mixed cell populations, confounding composition with cell-intrinsic transcriptional changes. In tumors, variable stromal and immune infiltration further obscures malignant expression. Reference-based Bayesian deconvolution with BayesPrism \cite{Chu2022-yx} pairs an scRNA-seq reference with bulk profiles to jointly infer cell-type fractions, cell-type-specific expression, and posterior uncertainty. By adapting reference profiles to the bulk cohort, it accounts for assay mismatch and inter-patient tumor heterogeneity, linking cell-type-resolved biology to pathology and clinical outcomes while enabling unsupervised discovery of shared malignant gene programs.
+Bulk RNA-seq remains the primary transcriptomic assay across clinical and population cohorts, where phenotypic, histological, and survival annotations span thousands of donors at scales impractical for single-cell RNA-seq (scRNA-seq). However, bulk measurements average expression across mixed cell populations, confounding composition with cell-intrinsic transcriptional changes. In tumors, variable stromal and immune infiltration further obscures malignant expression profiles. Reference-based Bayesian deconvolution with BayesPrism \cite{Chu2022-yx} pairs an scRNA-seq reference with bulk samples to jointly infer cell-type fractions, cell-type-specific expression, and posterior uncertainty. By adapting reference profiles to the bulk cohort, BayesPrism corrects for assay mismatch and inter-patient tumor heterogeneity. Its cell-type-resolved outputs support associations with pathology and clinical outcomes alongside unsupervised discovery of shared malignant gene programs.
 
 Independent benchmarks consistently rank BayesPrism and its deterministic approximation InstaPrism \cite{Hu2024-ks} among the most accurate deconvolution methods \cite{Hippen2023-qa, Hu2024-tn, Tran2023-jt}. Yet applying either tool to biobank cohorts and hundred-thousand-cell atlases remains challenging. BayesPrism's Markov chain Monte Carlo (MCMC) sampling and three-dimensional allocation arrays require hours of runtime and tens of gigabytes of memory. InstaPrism accelerates point estimation by replacing Gibbs sampling with deterministic fixed-point updates, but omits posterior uncertainty and tumor-program inference. Moreover, neither R package supports GPU acceleration or integration with the Python-based scverse ecosystem and AnnData format \cite{Virshup2023-lb, Virshup2024-dm}.
 
@@ -137,13 +137,13 @@ Here we introduce scprism, a Python package that unifies Gibbs sampling and dete
 BayesPrism stores full three-dimensional read-allocation arrays (samples $\times$ genes $\times$ cell states or cell types), even though Stage-2 updating requires only cohort-summed gene-by-type counts ($Z_{gt}$) and, in tumors, per-sample malignant counts ($Z_{ng,\mathrm{mal}}$). scprism eliminates the cell-state array by default; on large Gibbs cohorts where the cell-type array also exceeds workstation RAM, streaming mode accumulates Gibbs draws directly into $Z_{gt}$ and $Z_{ng,\mathrm{mal}}$ without altering updated references or posteriors (Methods). Full cell-type expression remains reconstructible on demand in fixed-point mode, and sparse scRNA-seq preprocessing avoids densification (Methods).
 
 \subhead{Deterministic tumor-program embedding}
-Tumor-program EM alternates between inferring per-patient weights given current profiles (E-step) and updating shared profiles from expected gene-by-program counts $Z_{gp}$ (M-step). BayesPrism runs a full Gibbs chain inside every E-step, whereas InstaPrism omits embedding. Because the M-step requires only $Z_{gp}$, scprism defaults to a deterministic fixed-point E-step (Methods): holding non-malignant fractions and profiles fixed, it updates each tumor's weights to sum to its malignant fraction, accumulates $Z_{gp}$ directly without a three-dimensional array, and reuses the Gibbs M-step.
+Tumor-program EM alternates between inferring per-patient weights given current profiles (E-step) and updating shared profiles from expected gene-by-program counts $Z_{gp}$ (M-step). BayesPrism runs a full Gibbs chain inside every E-step, whereas InstaPrism omits embedding. Because the M-step requires only $Z_{gp}$, scprism defaults to a deterministic fixed-point E-step (Methods). Holding non-malignant fractions and profiles fixed, it updates each tumor's weights to sum to its malignant fraction, accumulates $Z_{gp}$ directly without a three-dimensional array, and reuses the Gibbs M-step.
 
 \subhead{Hybrid fixed-point inference with warm-started Gibbs uncertainty}
-Fixed-point inference yields only point estimates, whereas full Gibbs sampling quantifies uncertainty at much higher cost by running MCMC in Stage~1 and every embedding cycle. Yet posterior uncertainty ($\theta_{\mathrm{cv}}$ or $\omega_{\mathrm{cv}}$) is defined with updated reference or program profiles held fixed. For fixed positive profiles under a uniform Dirichlet prior, the conditional log-posterior is concave and has a unique mode whenever expressed genes distinguish all feasible weight changes; deterministic fixed-point iteration maximizes the likelihood for its offset profiles in the limit (Supplementary Note~1). Hybrid mode therefore estimates updated profiles by fixed-point inference and uses the finite-iteration solution to warm-start a single conditional Gibbs pass for $\theta_{\mathrm{cv}}$ or $\omega_{\mathrm{cv}}$, reducing the early burn-in transient with a default 50 burn-in iterations and 500 consecutive draws (Methods).
+Fixed-point inference yields only point estimates, whereas full Gibbs sampling quantifies uncertainty at much higher cost by running MCMC in Stage~1 and every embedding cycle. Yet posterior uncertainty ($\theta_{\mathrm{cv}}$ or $\omega_{\mathrm{cv}}$) is defined with updated reference or program profiles held fixed. For fixed positive profiles under a uniform Dirichlet prior, the conditional log-posterior is concave and has a unique mode whenever expressed genes distinguish all feasible weight changes. Deterministic fixed-point iteration maximizes the likelihood for its offset profiles in the limit (Supplementary Note~1). Hybrid mode therefore estimates updated profiles by fixed-point inference and uses the finite-iteration solution to warm-start a single conditional Gibbs pass for $\theta_{\mathrm{cv}}$ or $\omega_{\mathrm{cv}}$. This reduces the early burn-in transient, allowing a default of 50 burn-in iterations and 500 consecutive draws (Methods).
 
 \subsection{Parity, throughput, and warm-start convergence on TCGA-GBM}
-We first evaluated parity, throughput, and convergence on the published BayesPrism TCGA glioblastoma (TCGA-GBM) benchmark \cite{Chu2022-yx}, pairing 169 primary tumors \cite{Brennan2013-lu} with a glioblastoma scRNA-seq reference \cite{Yuan2018-bt} of 73 states across six cell types (Methods). On a workstation GPU, scprism accelerates fixed-point and Gibbs deconvolution over 500-fold relative to R InstaPrism and R BayesPrism and over tenfold on CPU (Fig.~\ref{fig:method}b; Extended Data Table~\ref{tab:ED1}), while eliminating cell-state arrays cuts Stage-1 Python heap allocations over tenfold (Fig.~\ref{fig:method}c). Both CPU and GPU fixed-point modes agree with R InstaPrism to numerical precision ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$), while CPU and GPU Gibbs modes match R BayesPrism final fractions ($r = 1.000000$, $\max|\Delta| \le 4.0\times 10^{-4}$) with unbiased CV concordance (Fig.~\ref{fig:method}d; Extended Data Fig.~\ref{fig:ED1}a--c; Extended Data Table~\ref{tab:ED1}).
+We first evaluated parity, throughput, and convergence on the published BayesPrism TCGA glioblastoma (TCGA-GBM) benchmark \cite{Chu2022-yx}, pairing 169 primary tumors \cite{Brennan2013-lu} with a glioblastoma scRNA-seq reference \cite{Yuan2018-bt} of 73 states across six cell types (Methods). scprism accelerates fixed-point and Gibbs deconvolution over 500-fold on a workstation GPU and over tenfold on CPU relative to R InstaPrism and R BayesPrism (Fig.~\ref{fig:method}b; Extended Data Table~\ref{tab:ED1}). Eliminating cell-state arrays cuts Stage-1 Python heap allocations over tenfold (Fig.~\ref{fig:method}c). Both CPU and GPU fixed-point modes agree with R InstaPrism to numerical precision ($\max|\Delta| = 2.7\times 10^{-14}$ and $2.8\times 10^{-7}$), while CPU and GPU Gibbs modes match R BayesPrism final fractions ($r = 1.000000$, $\max|\Delta| \le 4.0\times 10^{-4}$) with unbiased CV concordance (Fig.~\ref{fig:method}d; Extended Data Fig.~\ref{fig:ED1}a--c; Extended Data Table~\ref{tab:ED1}).
 
 Across 20 cycles, fixed-point embedding reproduces Gibbs program weights (Fig.~\ref{fig:method}e) and expression profiles (Extended Data Fig.~\ref{fig:ED1}d) while accelerating GPU runtime 60-fold relative to GPU Gibbs (Fig.~\ref{fig:method}b). Hybrid mode matches full-Gibbs uncertainties 13-fold faster for deconvolution and 23-fold faster for embedding on GPU (Extended Data Fig.~\ref{fig:ED1}e--f; Extended Data Table~\ref{tab:ED1}). Against a four-chain dispersed 50,000-iteration Gibbs reference ($\alpha = 10^{-8}$; 160,000 retained draws; matching results at $\alpha = 1$) across all 169 tumors, uniform initialization needs over 100 burn-in iterations to approach the reference mean, whereas fixed-point warm-starting stays within $10^{-3}$ from iteration~1 (Fig.~\ref{fig:method}f). At the same short burn-in ($b=50$, thinning~1), warm-starting cuts CV relative error more than tenfold compared with uniform starts (Methods). Default warm-started chains ($L = 550$) match the CV error of 1,000-iteration uniform runs ($b=500$, thinning~2) across both substantial and rare weights, and extending to $L = 1{,}000$ lowers error further (Fig.~\ref{fig:method}g).
 
@@ -302,128 +302,208 @@ The authors declare no competing interests.
 
 \section{Supplementary Note 1: Log-concavity, unimodality, and fixed-point convergence of the conditional posterior}\label{sec:SN1}
 
-For any bulk sample $n$ with fixed strictly positive profiles $\hat{\psi}$ (Stage~3) or fixed malignant program profiles $\hat{\eta}$ and non-malignant fractions $\theta_{\mathrm{env}, n}$ (tumor-program embedding), we establish that the conditional posterior under a uniform Dirichlet prior ($\alpha = 1$) is log-concave on the simplex and attains a unique mode under the simplex identifiability condition of Proposition~1, and that scprism's positive-start fixed-point iteration converges to a global maximizer of the likelihood for the offset profiles used in the solver (Proposition~2).
+This note analyzes the single-sample conditional posterior when reference or program profiles are held fixed, covering both Stage-3 deconvolution and the E-step of tumor-program embedding. Under a uniform Dirichlet prior ($\alpha = 1$), we show that:
+\begin{enumerate}
+  \item the conditional log-posterior is concave on the simplex and has a unique mode whenever expressed genes distinguish distinct weight vectors (Proposition~1); and
+  \item scprism's positive-start multiplicative fixed-point iteration is an exact expectation--maximization (EM) algorithm that converges globally to a likelihood maximizer for the solver's effective profiles, with a computable finite-iteration duality gap (Proposition~2).
+\end{enumerate}
+We conclude with a remark clarifying why these results motivate mode initialization in hybrid mode without establishing a mixing-time guarantee for the default $\alpha = 10^{-8}$ Gibbs sampler.
 
-\subsection{Unified fixed-reference marginal likelihood}
+\subsection{Unified fixed-reference likelihood}
 
-Fix a bulk sample $n$ with observed non-negative integer gene counts $X_n = (X_{n1}, \dots, X_{nG}) \in \mathbb{Z}_{\ge 0}^G$ (non-integer weights yield the same concave weighted log-likelihood objective below) and read depth $D_n = \sum_{g=1}^G X_{ng} > 0$, and let $\mathcal{G}_n = \{g \in \{1, \dots, G\} : X_{ng} > 0\}$ denote its expressed genes. Both Stage~3 and tumor-program embedding share the same affine-mixture likelihood over a scaled simplex
+Fix a single bulk sample $n$ and write $X = (X_1, \dots, X_G) \in \mathbb{Z}_{\ge 0}^G$ for its observed gene counts, with total read depth and expressed gene set
 \[
-  \mathcal{S}(\tau_n) = \left\{\omega \in \mathbb{R}_{\ge 0}^K : \sum_{k=1}^K \omega_k = \tau_n\right\}, \qquad \tau_n \in (0, 1]
+  D = \sum_{g=1}^G X_g > 0, \qquad
+  \mathcal{G} = \{g \in \{1, \dots, G\} : X_g > 0\}.
 \]
-(when $\tau_n = 0$, the feasible set collapses to the singleton $\omega = 0$). Let $A \in \mathbb{R}_{>0}^{K \times G}$ be strictly positive row-stochastic profiles ($\min_{k,g} A_{kg} > 0$, $\sum_{g=1}^G A_{kg} = 1$) and $b_n = (b_{n1}, \dots, b_{nG}) \in \mathbb{R}_{\ge 0}^G$ be a fixed non-negative background gene rate satisfying $\sum_{g=1}^G b_{ng} = 1 - \tau_n$:
-\begin{itemize}
-  \item \textbf{Stage-3 deconvolution:} $K = C$, $\omega = \theta_n \in \Delta_{C-1}$ ($\tau_n = 1$), $A = \hat{\psi}$ (with rows $[\psi_{\mathrm{mal}, n}; \psi_{\mathrm{env}}]$ in tumor mode), and $b_{ng} = 0$.
-  \item \textbf{Tumor-program embedding:} $K = K_{\mathrm{prog}}$, $\omega = \omega_n \in \tau_n \Delta_{K_{\mathrm{prog}}-1}$ with residual tumor mass $\tau_n = 1 - \sum_e \theta_{ne} > 0$, $A = \hat{\eta}$, and $b_{ng} = \sum_e \theta_{ne}\psi_{eg} \ge 0$.
-\end{itemize}
-In BayesPrism's hierarchical model, each read of sample $n$ arises from latent component $k \in \{1, \dots, K\}$ and gene $g$ with probability $\omega_k A_{kg}$, or from the fixed non-malignant compartment and gene $g$ with probability $b_{ng}$. Marginalizing over latent read allocations $Z_{ng}$ gives the multinomial marginal likelihood
+(Non-integer non-negative weights yield the same concave objective throughout.) Both Stage-3 deconvolution and the tumor-program E-step estimate a component weight vector $\pi = (\pi_1, \dots, \pi_K)$ on the scaled simplex
 \[
-  p(X_n \mid \omega, A, b_n) = \frac{D_n!}{\prod_{g=1}^G X_{ng}!} \prod_{g=1}^G d_{ng}(\omega)^{X_{ng}}, \qquad d_{ng}(\omega) = \sum_{k=1}^K \omega_k A_{kg} + b_{ng}.
+  \mathcal{S}(\tau) = \left\{\pi \in \mathbb{R}_{\ge 0}^K : \sum_{k=1}^K \pi_k = \tau\right\}, \qquad \tau \in (0, 1],
 \]
-Because $\min_{k,g} A_{kg} > 0$, $\tau_n > 0$, and $b_{ng} \ge 0$, we have $d_{ng}(\omega) \ge \tau_n \min_{k,g} A_{kg} > 0$ for all $\omega \in \mathcal{S}(\tau_n)$ and every $g$. Placing a symmetric Dirichlet prior $\mathrm{Dirichlet}(\alpha, \dots, \alpha)$ on the normalized weights $\tilde{\omega} = \omega / \tau_n \in \Delta_{K-1}$ yields the conditional log-posterior (with respect to Lebesgue measure on the affine hull of $\mathcal{S}(\tau_n)$)
-\[
-  \log p(\omega \mid X_n, A, b_n) = \ell(\omega) + (\alpha - 1) \sum_{k=1}^K \log \tilde{\omega}_k + \mathrm{const}, \qquad \ell(\omega) = \sum_{g=1}^G X_{ng} \log d_{ng}(\omega).
-\]
+given strictly positive, row-stochastic component profiles $A \in \mathbb{R}_{>0}^{K \times G}$ ($\sum_{g=1}^G A_{kg} = 1$) and a fixed non-negative background gene rate $b = (b_1, \dots, b_G) \in \mathbb{R}_{\ge 0}^G$ satisfying $\sum_{g=1}^G b_g = 1 - \tau$. The two inference settings instantiate these unified quantities as follows (if $\tau = 0$, the feasible set collapses to $\pi = 0$):
+\begin{center}
+\small
+\vspace{-4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Setting & $K$ & $\tau$ & $\pi$ & $A$ & $b_g$ \\
+\midrule
+Stage-3 deconvolution & $C$ & $1$ & $\theta_n$ & $\hat{\psi}$ (or $[\psi_{\mathrm{mal}, n}; \psi_{\mathrm{env}}]$) & $0$ \\
+Tumor-program embedding & $K_{\mathrm{prog}}$ & $1 - \sum_e \theta_{ne}$ & $\omega_n$ & $\hat{\eta}$ & $\sum_e \theta_{ne}\psi_{eg}$ \\
+\bottomrule
+\end{tabular}
+\vspace{-4pt}
+\end{center}
 
-\textbf{Effective profiles of the deterministic solver.} Matching R InstaPrism, scprism's fixed-point solver adds the smallest positive entry $c > 0$ of the active stacked reference to every entry before forming responsibilities (in tumor Stage~3, $c$ may vary by sample). Because every row sums to $1 + Gc$, dividing by $1 + Gc$ cancels in the responsibilities and gives the exact equivalent affine-mixture inputs
+In this model, each read comes from modeled component $k$ and gene $g$ with probability $\pi_k A_{kg}$, or from the fixed background and gene $g$ with probability $b_g$. Marginalizing over latent read allocations gives the expected gene rate and multinomial likelihood
+\[
+  d_g(\pi) = \sum_{k=1}^K \pi_k A_{kg} + b_g, \qquad
+  p(X \mid \pi, A, b) = \frac{D!}{\prod_{g=1}^G X_g!} \prod_{g=1}^G d_g(\pi)^{X_g}.
+\]
+Setting $a_{\min} = \min_{k,g} A_{kg} > 0$, non-negativity of $b$ and $\sum_{k=1}^K \pi_k = \tau > 0$ ensure $d_g(\pi) \ge \tau a_{\min} > 0$ on $\mathcal{S}(\tau)$. Placing a symmetric $\mathrm{Dirichlet}(\alpha, \dots, \alpha)$ prior on the normalized weights $\tilde{\pi} = \pi / \tau \in \Delta_{K-1}$ yields the conditional log-posterior (up to an additive constant independent of $\pi$)
+\begin{align*}
+  \log p(\pi \mid X, A, b) &= \ell(\pi) + (\alpha - 1) \sum_{k=1}^K \log \tilde{\pi}_k + \mathrm{const}, \\
+  \ell(\pi) &= \sum_{g=1}^G X_g \log d_g(\pi) = \sum_{g \in \mathcal{G}} X_g \log d_g(\pi).
+\end{align*}
+
+\paragraph{Effective profiles of the deterministic solver.}
+Matching R InstaPrism, scprism's fixed-point solver adds the smallest positive entry $c > 0$ of the active reference matrix to every entry before computing responsibilities. Each row then sums to $1 + Gc$; dividing through by $1 + Gc$ cancels in the responsibilities and gives the exact equivalent inputs (primes denote offset quantities throughout)
 \[
   A'_{kg} = \frac{A_{kg} + c}{1 + Gc}, \qquad
-  b'_{ng} = \frac{b_{ng} + (1 - \tau_n)c}{1 + Gc}, \qquad
-  d'_{ng}(\omega) = \frac{d_{ng}(\omega) + c}{1 + Gc},
+  b'_g = \frac{b_g + (1 - \tau)c}{1 + Gc}, \qquad
+  d'_g(\pi) = \frac{d_g(\pi) + c}{1 + Gc}.
 \]
-which remain strictly positive and row-stochastic with $\sum_g b'_{ng} = 1 - \tau_n$. Propositions~1 and~2 apply directly to both $(A, b_n)$ and $(A', b'_n)$, and the uniform offset preserves the tangent-space identifiability condition below because $\mathbf{1}^\top v = 0$.
+These effective profiles remain strictly positive and row-stochastic with $\sum_{g=1}^G b'_g = 1 - \tau$, so Propositions~1 and~2 apply identically to both $(A, b)$ and $(A', b')$. Furthermore, for any feasible difference $v = x - y$ between $x, y \in \mathcal{S}(\tau)$ (so $\sum_{k=1}^K v_k = 0$),
+\[
+  \sum_{k=1}^K v_k A'_{kg} = \frac{1}{1 + Gc} \sum_{k=1}^K v_k A_{kg},
+\]
+so adding $c$ does not change whether expressed genes distinguish distinct weight vectors.
 
 \subsection{Proposition 1 (Log-concavity and uniqueness of the posterior mode)}
 
-\noindent\textbf{Statement.} \emph{Let $A_{\cdot, \mathcal{G}_n} \in \mathbb{R}_{>0}^{K \times |\mathcal{G}_n|}$ be the submatrix of $A$ restricted to expressed genes $\mathcal{G}_n$.}
-\begin{enumerate}
-  \item \emph{\textbf{Uniform prior ($\alpha = 1$).} The conditional log-posterior $\log p(\omega \mid X_n, A, b_n) = \ell(\omega) + \mathrm{const}$ is concave on the closed simplex $\mathcal{S}(\tau_n)$, so its maximizer set is non-empty and convex. Moreover, $\ell$ is strictly concave on $\mathcal{S}(\tau_n)$ if and only if $\ker(A_{\cdot, \mathcal{G}_n}^\top) \cap \mathbf{1}^\perp = \{0\}$, equivalently $\mathrm{rank}([A_{\cdot, \mathcal{G}_n}\ \ \mathbf{1}]) = K$ (for which full row rank $\mathrm{rank}(A_{\cdot, \mathcal{G}_n}) = K$ is sufficient); under this condition, $\ell$ attains a unique global mode $\omega^* \in \mathcal{S}(\tau_n)$ (for the continuous version of the posterior density), possibly on a boundary face.}
-  \item \emph{\textbf{Concave symmetric prior ($\alpha > 1$).} On the relative interior $\operatorname{ri}(\mathcal{S}(\tau_n))$, $\log p(\omega \mid X_n, A, b_n)$ is strictly concave regardless of the rank of $A_{\cdot, \mathcal{G}_n}$, and the continuous density vanishes on the relative boundary, attaining a unique global mode in $\operatorname{ri}(\mathcal{S}(\tau_n))$ (which can differ from the maximum-likelihood estimate).}
-\end{enumerate}
+\noindent\textbf{Statement.} \emph{Under a uniform Dirichlet prior ($\alpha = 1$), the conditional log-posterior $\log p(\pi \mid X, A, b) = \ell(\pi) + \mathrm{const}$ is concave on the closed simplex $\mathcal{S}(\tau)$, so its set of global maximizers is non-empty and convex. Moreover, $\ell$ is strictly concave on $\mathcal{S}(\tau)$ if and only if no two distinct weight vectors $x \ne y$ in $\mathcal{S}(\tau)$ induce the same expected gene rates on all expressed genes $\mathcal{G}$:}
+\[
+  \text{for } v \in \mathbb{R}^K \text{ with } \sum_{k=1}^K v_k = 0, \qquad
+  \sum_{k=1}^K v_k A_{kg} = 0 \text{ for all } g \in \mathcal{G} \implies v = 0,
+\]
+\emph{equivalently $\mathrm{rank}([A_{\cdot, \mathcal{G}}\ \ \mathbf{1}]) = K$ (for which full row rank $\mathrm{rank}(A_{\cdot, \mathcal{G}}) = K$ is sufficient). Under this identifiability condition, $\ell$ attains a unique global mode $\pi^* \in \mathcal{S}(\tau)$, possibly on a boundary face.}
 
 \medskip
-\noindent\emph{Proof.} Differentiating $\ell(\omega)$ with respect to $\omega$ gives
-\[
-  \frac{\partial \ell(\omega)}{\partial \omega_k} = \sum_{g \in \mathcal{G}_n} \frac{X_{ng} A_{kg}}{d_{ng}(\omega)}, \qquad
-  \frac{\partial^2 \ell(\omega)}{\partial \omega_k \partial \omega_{k'}} = -\sum_{g \in \mathcal{G}_n} \frac{X_{ng}}{d_{ng}(\omega)^2} A_{kg} A_{k'g}.
-\]
-For any feasible tangent direction $v \in \mathbb{R}^K$ with $\mathbf{1}^\top v = 0$,
-\[
-  v^\top \nabla^2 \ell(\omega)\, v = -\sum_{g \in \mathcal{G}_n} \frac{X_{ng}}{d_{ng}(\omega)^2} \left(\sum_{k=1}^K v_k A_{kg}\right)^2 \le 0,
-\]
-so $\ell$ is concave on the compact convex set $\mathcal{S}(\tau_n)$, ensuring existence and convexity of the maximizer set at $\alpha = 1$. Equality $v^\top \nabla^2 \ell(\omega)\, v = 0$ holds if and only if $A_{\cdot, \mathcal{G}_n}^\top v = 0$. Therefore $\ell$ is strictly concave along every non-constant line segment in $\mathcal{S}(\tau_n)$ if and only if $\ker(A_{\cdot, \mathcal{G}_n}^\top) \cap \mathbf{1}^\perp = \{0\}$, which is equivalent to $\mathrm{rank}([A_{\cdot, \mathcal{G}_n}\ \ \mathbf{1}]) = K$ (implied in particular by $\mathrm{rank}(A_{\cdot, \mathcal{G}_n}) = K$). Under this condition, continuity and strict concavity on compact $\mathcal{S}(\tau_n)$ guarantee a unique global maximizer $\omega^* \in \mathcal{S}(\tau_n)$.
+\noindent\emph{Proof.}
+For each gene $g$, the map $\pi \mapsto d_g(\pi)$ is affine and strictly positive on $\mathcal{S}(\tau)$. Because $\log$ is concave on $(0, \infty)$ and $X_g \ge 0$, every summand $X_g \log d_g(\pi)$ is concave on $\mathcal{S}(\tau)$, and hence so is $\ell(\pi)$. Continuity of $\ell$ on the compact convex set $\mathcal{S}(\tau)$ guarantees that its maximizer set is non-empty and convex.
 
-For $\alpha > 1$, the prior term $(\alpha - 1)\sum_{k=1}^K \log(\omega_k / \tau_n)$ adds $-(\alpha - 1)\sum_{k=1}^K v_k^2 / \omega_k^2 < 0$ for every nonzero $v$ on $\operatorname{ri}(\mathcal{S}(\tau_n))$, yielding strict concavity even if rows of $A$ are linearly dependent. Because the continuous density vanishes on $\mathcal{S}(\tau_n) \setminus \operatorname{ri}(\mathcal{S}(\tau_n))$, its unique mode lies in $\operatorname{ri}(\mathcal{S}(\tau_n))$. \hfill $\square$
+For strict concavity, take any two distinct points $x, y \in \mathcal{S}(\tau)$ and set $v = x - y \ne 0$, so $\sum_{k=1}^K v_k = 0$ and
+\[
+  d_g(x) - d_g(y) = \sum_{k=1}^K v_k A_{kg}.
+\]
+Because $\log$ is strictly concave on $(0, \infty)$, the convex combination inequality for $\ell$ is strict between $x$ and $y$ if and only if $d_g(x) \ne d_g(y)$ for at least one expressed gene $g \in \mathcal{G}$.
+\begin{itemize}
+  \item If the identifiability condition holds, every non-zero feasible difference $v = x - y$ has $\sum_{k=1}^K v_k A_{kg} \ne 0$ for some $g \in \mathcal{G}$, so $\ell$ is strictly concave on $\mathcal{S}(\tau)$ and therefore has a unique global maximizer $\pi^* \in \mathcal{S}(\tau)$.
+  \item Conversely, if some non-zero $v$ with $\sum_{k=1}^K v_k = 0$ satisfies $\sum_{k=1}^K v_k A_{kg} = 0$ for all $g \in \mathcal{G}$, then moving a small step $\pm \varepsilon v$ from the interior point $(\tau/K, \dots, \tau/K)$ stays inside $\mathcal{S}(\tau)$ while keeping $d_g$ (and thus $\ell$) constant along the segment, so $\ell$ is not strictly concave.
+\end{itemize}
+Finally, the requirement that $\sum_{k=1}^K v_k A_{kg} = 0$ ($\forall g \in \mathcal{G}$) and $\sum_{k=1}^K v_k = 0$ imply $v = 0$ means precisely that the rows of $[A_{\cdot, \mathcal{G}}\ \ \mathbf{1}]$ are linearly independent, i.e., $\mathrm{rank}([A_{\cdot, \mathcal{G}}\ \ \mathbf{1}]) = K$. \hfill $\square$
 
 \subsection{Proposition 2 (EM equivalence and global convergence of fixed-point iteration)}
 
-\noindent\textbf{Statement.} \emph{Consider the multiplicative fixed-point iteration for fixed positive profiles $(A, b_n)$ (in particular, the solver's effective profiles $(A', b'_n)$):}
+For any $\pi \in \mathcal{S}(\tau)$, denote the partial derivative, expected component reads, and total modeled reads by
+\begin{align*}
+  s_k(\pi) &= \frac{\partial \ell(\pi)}{\partial \pi_k} = \sum_{g=1}^G \frac{X_g A_{kg}}{d_g(\pi)}, \qquad
+  \hat{Z}_k(\pi) = \pi_k s_k(\pi), \\
+  M(\pi) &= \sum_{k=1}^K \hat{Z}_k(\pi) = \sum_{g=1}^G X_g \left(1 - \frac{b_g}{d_g(\pi)}\right),
+\end{align*}
+where the final identity uses $\sum_{k=1}^K \pi_k A_{kg} = d_g(\pi) - b_g$. When $b = 0$ (Stage~3), $M(\pi) = D$ is constant; when $b_g \ge 0$ (tumor-program embedding), $M(\pi)$ tracks the expected reads assigned to the malignant programs and remains strictly positive on $\mathcal{S}(\tau)$ because $D > 0$, $A_{kg} > 0$, and $\tau > 0$.
+
+\medskip
+\noindent\textbf{Statement.} \emph{Consider the multiplicative fixed-point iteration initialized at any strictly positive point $\pi^{(0)} \in \operatorname{ri}(\mathcal{S}(\tau)) = \{\pi \in \mathcal{S}(\tau) : \pi_k > 0\ \forall k\}$:}
 \[
-  \hat{Z}_{nk}^{(t)} = \omega_k^{(t)} \sum_{g=1}^G \frac{X_{ng} A_{kg}}{d_{ng}(\omega^{(t)})}, \qquad
-  \omega_k^{(t+1)} = \tau_n \frac{\hat{Z}_{nk}^{(t)}}{\sum_{k'=1}^K \hat{Z}_{nk'}^{(t)}},
+  \pi_k^{(t+1)} = \tau \frac{\hat{Z}_k(\pi^{(t)})}{M^{(t)}}, \qquad M^{(t)} = M(\pi^{(t)}).
 \]
-\emph{which reduces to the InstaPrism update when $\tau_n = 1, b_n = 0$ (where $\sum_{k'} \hat{Z}_{nk'}^{(t)} = D_n$) and to scprism's constrained tumor-program E-step when $b_{ng} = \sum_e \theta_{ne}\psi_{eg}$. From any strictly positive initialization $\omega^{(0)} \in \operatorname{ri}(\mathcal{S}(\tau_n))$:}
+\emph{Write $\tilde{\pi} = \pi / \tau \in \Delta_{K-1}$. Then:}
 \begin{enumerate}
-  \item \emph{Each iteration is an exact expectation--maximization (EM) step for maximizing $\ell(\omega)$ over $\mathcal{S}(\tau_n)$, guaranteeing monotone ascent $\ell(\omega^{(t+1)}) - \ell(\omega^{(t)}) \ge M^{(t)} D_{\mathrm{KL}}(\tilde{\omega}^{(t+1)} \,\|\, \tilde{\omega}^{(t)}) \ge 0$, where $M^{(t)} = \sum_{k=1}^K \hat{Z}_{nk}^{(t)} > 0$ and $\tilde{\omega}^{(t)} = \omega^{(t)} / \tau_n$.}
-  \item \emph{Let $\omega^* \in \mathcal{S}(\tau_n)$ be any global maximizer of $\ell$, $\tilde{\omega}^* = \omega^* / \tau_n$, and $M^* = \sum_{k=1}^K \hat{Z}_{nk}(\omega^*) > 0$. Then for every $t \ge 0$,}
+  \item \emph{\textbf{Exact EM monotone ascent.} Every iterate stays strictly positive ($\pi^{(t)} \in \operatorname{ri}(\mathcal{S}(\tau))$), is an exact EM update for $\ell(\pi)$ over $\mathcal{S}(\tau)$, and satisfies}
   \[
-    D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t)}) - D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t+1)}) \ge \frac{1}{M^*}\big(\ell(\omega^*) - \ell(\omega^{(t)})\big) \ge 0.
+    \ell(\pi^{(t+1)}) - \ell(\pi^{(t)}) \ge M^{(t)} D_{\mathrm{KL}}\!\left(\tilde{\pi}^{(t+1)} \,\|\, \tilde{\pi}^{(t)}\right) \ge 0.
   \]
-  \emph{Consequently, $\ell(\omega^*) - \ell(\omega^{(T)}) \le M^*\, D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(0)}) / T$ converges to $0$ at rate $O(1/T)$, and the iterates converge globally ($\omega^{(t)} \to u$) to a global maximizer $u \in \mathcal{S}(\tau_n)$ (the unique mode $\omega^*$ under the identifiability condition of Proposition~1, including boundary modes).}
+  \item \emph{\textbf{Global convergence.} Let $\pi^* \in \mathcal{S}(\tau)$ be any global maximizer of $\ell$ and $M^* = M(\pi^*) > 0$. For every $t \ge 0$,}
+  \[
+    D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t)}\right) - D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t+1)}\right)
+    \ge \frac{\ell(\pi^*) - \ell(\pi^{(t)})}{M^*}
+    \ge 0.
+  \]
+  \emph{Consequently, the objective gap decays at rate $O(1/T)$,}
+  \[
+    \ell(\pi^*) - \ell(\pi^{(T)}) \le \frac{M^* D_{\mathrm{KL}}(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(0)})}{T} \xrightarrow{T \to \infty} 0,
+  \]
+  \emph{and under the identifiability condition of Proposition~1, the iterates converge globally to the unique mode ($\pi^{(t)} \to \pi^*$, including boundary modes).}
 \end{enumerate}
 
 \medskip
-\noindent\emph{Proof.} \textbf{(1) EM equivalence.} Conditional on $(X_n, \omega^{(t)})$, the latent gene-level read allocations have expected responsibilities $r_{ngk}(\omega^{(t)}) = \omega_k^{(t)} A_{kg} / d_{ng}(\omega^{(t)})$ for $k = 1, \dots, K$ and $r_{ng,\mathrm{env}}(\omega^{(t)}) = b_{ng} / d_{ng}(\omega^{(t)})$, so the expected total allocated to component $k$ is $\hat{Z}_{nk}^{(t)}$. Since $\omega^{(0)} \in \operatorname{ri}(\mathcal{S}(\tau_n))$, $\min_{k,g} A_{kg} > 0$, $\tau_n > 0$, and $D_n > 0$, induction gives $\omega^{(t)} \in \operatorname{ri}(\mathcal{S}(\tau_n))$, $\hat{Z}_{nk}^{(t)} > 0$, and $M^{(t)} = \sum_{k=1}^K \hat{Z}_{nk}^{(t)} > 0$ at every finite step. Maximizing the expected complete-data log-likelihood $Q(\omega \mid \omega^{(t)}) = \sum_{k=1}^K \hat{Z}_{nk}^{(t)} \log \omega_k + \mathrm{const}$ over $\mathcal{S}(\tau_n)$ via a Lagrange multiplier gives $\omega_k^{(t+1)} = \tau_n \hat{Z}_{nk}^{(t)} / M^{(t)}$. The EM minorization inequality yields $\ell(\omega^{(t+1)}) - \ell(\omega^{(t)}) \ge Q(\omega^{(t+1)} \mid \omega^{(t)}) - Q(\omega^{(t)} \mid \omega^{(t)}) = M^{(t)} D_{\mathrm{KL}}(\tilde{\omega}^{(t+1)} \,\|\, \tilde{\omega}^{(t)}) \ge 0$. (Positive initialization is essential because zero coordinates remain fixed at zero under multiplicative updates.)
+\noindent\emph{Proof of (1) (EM equivalence and ascent).}
+Because $A_{kg} > 0$, $D > 0$, and $\tau > 0$, we have $s_k(\pi) > 0$ for every $k$; by induction from $\pi^{(0)} \in \operatorname{ri}(\mathcal{S}(\tau))$, every iterate satisfies $\pi^{(t)} \in \operatorname{ri}(\mathcal{S}(\tau))$, $\hat{Z}_k(\pi^{(t)}) > 0$, and $M^{(t)} > 0$. (Positive initialization is essential because zero coordinates remain fixed at zero under multiplicative updates.)
 
-\textbf{(2) Global KL-Lyapunov convergence.} By Proposition~1, $\ell$ is concave on $\mathcal{S}(\tau_n)$, so any maximizer $\omega^*$ satisfies the Karush--Kuhn--Tucker (KKT) optimality conditions: there exists $\mu^* > 0$ such that
+For any $\pi \in \operatorname{ri}(\mathcal{S}(\tau))$ and gene $g$, the non-negative weights $\pi_k^{(t)} A_{kg} / d_g(\pi^{(t)})$ ($k = 1, \dots, K$) and $b_g / d_g(\pi^{(t)})$ sum to $1$, so Jensen's inequality on $\log$ gives
 \[
-  s_k(\omega^*) = \frac{\partial \ell(\omega^*)}{\partial \omega_k} = \sum_{g=1}^G \frac{X_{ng} A_{kg}}{d_{ng}(\omega^*)} \le \mu^* \quad \forall k, \qquad \text{with equality whenever } \omega_k^* > 0.
+  \log \frac{d_g(\pi)}{d_g(\pi^{(t)})}
+  = \log\!\left(\sum_{k=1}^K \frac{\pi_k^{(t)} A_{kg}}{d_g(\pi^{(t)})} \frac{\pi_k}{\pi_k^{(t)}} + \frac{b_g}{d_g(\pi^{(t)})} \cdot 1\right)
+  \ge \sum_{k=1}^K \frac{\pi_k^{(t)} A_{kg}}{d_g(\pi^{(t)})} \log \frac{\pi_k}{\pi_k^{(t)}}.
 \]
-Multiplying by $\omega_k^*$ and summing over $k$ gives $\tau_n \mu^* = \sum_{k=1}^K \hat{Z}_{nk}(\omega^*) = M^* > 0$, so $\mu^* = M^* / \tau_n$. For each gene $g$, define $q_{ngk}^* = \omega_k^* A_{kg} / d_{ng}(\omega^*)$ and $q_{ng,\mathrm{env}}^* = b_{ng} / d_{ng}(\omega^*)$, which satisfy $\sum_{k=1}^K q_{ngk}^* + q_{ng,\mathrm{env}}^* = 1$ and $M^* = \sum_{g=1}^G X_{ng}(1 - q_{ng,\mathrm{env}}^*)$. For every active component $k$ with $\omega_k^* > 0$, the KKT equality implies that the non-negative weights
+Multiplying by $X_g \ge 0$ and summing over $g$ yields the EM minorization bound
 \[
-  w_{ng}^{(k)} = \frac{X_{ng} q_{ngk}^*}{\mu^* \omega_k^*} = \frac{X_{ng} A_{kg}}{\mu^* d_{ng}(\omega^*)}
+  \ell(\pi) - \ell(\pi^{(t)}) \ge Q(\pi \mid \pi^{(t)}) - Q(\pi^{(t)} \mid \pi^{(t)}),
+  \qquad
+  Q(\pi \mid \pi^{(t)}) = \sum_{k=1}^K \hat{Z}_k(\pi^{(t)}) \log \pi_k.
 \]
-sum to $\sum_{g=1}^G w_{ng}^{(k)} = 1$. Since $\omega^{(t)} \in \operatorname{ri}(\mathcal{S}(\tau_n))$, the update ratio rewrites as
+Substituting $\hat{Z}_k(\pi^{(t)}) = M^{(t)} \tilde{\pi}_k^{(t+1)}$ gives, for every $\pi \in \operatorname{ri}(\mathcal{S}(\tau))$,
 \[
-  \frac{\tilde{\omega}_k^{(t+1)}}{\tilde{\omega}_k^{(t)}} = \frac{\omega_k^{(t+1)}}{\omega_k^{(t)}} = \frac{\tau_n}{M^{(t)}} \sum_{g=1}^G \frac{X_{ng} A_{kg}}{d_{ng}(\omega^{(t)})} = \frac{M^*}{M^{(t)}} \sum_{g=1}^G w_{ng}^{(k)} \frac{d_{ng}(\omega^*)}{d_{ng}(\omega^{(t)})}.
+  Q(\pi^{(t+1)} \mid \pi^{(t)}) - Q(\pi \mid \pi^{(t)})
+  = M^{(t)} D_{\mathrm{KL}}\!\left(\tilde{\pi}^{(t+1)} \,\|\, \tilde{\pi}\right) \ge 0.
 \]
-Applying Jensen's inequality to the concave function $\log(\cdot)$ on the convex combination $\sum_g w_{ng}^{(k)} (\cdot)$ yields, for every $k$ with $\tilde{\omega}_k^* > 0$,
-\[
-  \log \frac{\tilde{\omega}_k^{(t+1)}}{\tilde{\omega}_k^{(t)}} \ge \log \frac{M^*}{M^{(t)}} + \sum_{g=1}^G w_{ng}^{(k)} \log \frac{d_{ng}(\omega^*)}{d_{ng}(\omega^{(t)})}.
-\]
-Multiplying by $\tilde{\omega}_k^* = \omega_k^* / \tau_n$ and summing over all $k$ with $\tilde{\omega}_k^* > 0$ (noting that $\sum_k \tilde{\omega}_k^* w_{ng}^{(k)} = \frac{X_{ng}}{M^*} \sum_k q_{ngk}^* = \frac{X_{ng}}{M^*}(1 - q_{ng,\mathrm{env}}^*)$) gives
-\begin{align*}
-  D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t)}) - D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t+1)})
-  &= \sum_{k : \tilde{\omega}_k^* > 0} \tilde{\omega}_k^* \log \frac{\tilde{\omega}_k^{(t+1)}}{\tilde{\omega}_k^{(t)}} \\
-  &\ge \log \frac{M^*}{M^{(t)}} + \frac{1}{M^*} \sum_{g=1}^G X_{ng}(1 - q_{ng,\mathrm{env}}^*) \log \frac{d_{ng}(\omega^*)}{d_{ng}(\omega^{(t)})}.
-\end{align*}
-Define $q_{ng,\mathrm{env}}^{(t)} = b_{ng} / d_{ng}(\omega^{(t)})$, so that $M^{(t)} = \sum_{g=1}^G X_{ng}(1 - q_{ng,\mathrm{env}}^{(t)})$ and, for every gene $g$ with $b_{ng} > 0$, $d_{ng}(\omega^*) / d_{ng}(\omega^{(t)}) = q_{ng,\mathrm{env}}^{(t)} / q_{ng,\mathrm{env}}^*$. Applying the elementary inequality $\log u \le u - 1$ for $u > 0$ yields
-\begin{align*}
-  \sum_{g=1}^G X_{ng} q_{ng,\mathrm{env}}^* \log \frac{d_{ng}(\omega^*)}{d_{ng}(\omega^{(t)})}
-  &= \sum_{g : b_{ng} > 0} X_{ng} q_{ng,\mathrm{env}}^* \log \frac{q_{ng,\mathrm{env}}^{(t)}}{q_{ng,\mathrm{env}}^*} \\
-  &\le \sum_{g=1}^G X_{ng}\big(q_{ng,\mathrm{env}}^{(t)} - q_{ng,\mathrm{env}}^*\big)
-  = M^* - M^{(t)},
-\end{align*}
-which also holds trivially when $b_{ng} = 0$ (Stage~3, where $q_{ng,\mathrm{env}}^* = 0$ and $M^{(t)} = M^* = D_n$). Substituting this bound into the KL difference gives
-\begin{align*}
-  D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t)}) - D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(t+1)})
-  &\ge \frac{1}{M^*}\big(\ell(\omega^*) - \ell(\omega^{(t)})\big) + \underbrace{\left(\frac{M^{(t)}}{M^*} - 1 - \log \frac{M^{(t)}}{M^*}\right)}_{\ge\, 0} \\
-  &\ge \frac{1}{M^*}\big(\ell(\omega^*) - \ell(\omega^{(t)})\big) \ge 0,
-\end{align*}
-since $x - 1 - \log x \ge 0$ for all $x > 0$. Summing from $t = 0$ to $T - 1$ and using monotonicity $\ell(\omega^{(T)}) \ge \ell(\omega^{(t)})$ gives
-\[
-  \frac{1}{M^*}\big(\ell(\omega^*) - \ell(\omega^{(T)})\big) \le \frac{1}{T}\sum_{t=0}^{T-1} \frac{1}{M^*}\big(\ell(\omega^*) - \ell(\omega^{(t)})\big) \le \frac{D_{\mathrm{KL}}(\tilde{\omega}^* \,\|\, \tilde{\omega}^{(0)})}{T} \xrightarrow{T \to \infty} 0.
-\]
-By compactness of $\mathcal{S}(\tau_n)$ and continuity of $\ell$, $(\omega^{(t)})$ has a convergent subsequence $\omega^{(t_j)} \to u \in \mathcal{S}(\tau_n)$ with $\ell(u) = \ell(\omega^*)$. Setting $\omega^* = u$ in the KL descent inequality gives $D_{\mathrm{KL}}(\tilde{u} \,\|\, \tilde{\omega}^{(t_j)}) \to 0$ (by continuity on the support of $\tilde{u}$), and monotonicity forces $D_{\mathrm{KL}}(\tilde{u} \,\|\, \tilde{\omega}^{(t)}) \to 0$ for the entire sequence; Pinsker's inequality then implies $\omega^{(t)} \to u$ (and under the identifiability condition of Proposition~1, $u = \omega^*$ is unique). \hfill $\square$
+Hence $\pi^{(t+1)}$ maximizes $Q(\cdot \mid \pi^{(t)})$ over $\mathcal{S}(\tau)$, and combining the two bounds at $\pi = \pi^{(t)}$ and $\pi = \pi^{(t+1)}$ yields $\ell(\pi^{(t+1)}) - \ell(\pi^{(t)}) \ge M^{(t)} D_{\mathrm{KL}}(\tilde{\pi}^{(t+1)} \| \tilde{\pi}^{(t)}) \ge 0$. \hfill $\square$
 
 \medskip
-\noindent\textbf{Finite-iteration optimality certificate.} Because $\ell$ is concave on $\mathcal{S}(\tau_n)$, any iterate $\omega \in \mathcal{S}(\tau_n)$ admits the computable Frank--Wolfe upper bound
+\noindent\emph{Proof of (2) (Global convergence).}
+Because $\ell$ is concave on $\mathcal{S}(\tau)$ (Proposition~1), any global maximizer $\pi^*$ satisfies the Karush--Kuhn--Tucker (KKT) conditions: moving toward any simplex vertex $\tau \mathbf{e}_k$ cannot increase $\ell$, so
 \[
-  0 \le \ell(\omega^*) - \ell(\omega) \le \max_{u \in \mathcal{S}(\tau_n)} \nabla \ell(\omega)^\top (u - \omega) = \tau_n \max_{1 \le k \le K} s_k(\omega) - M(\omega),
+  s_k(\pi^*) \le \mu^* \quad \text{for all } k,
+  \qquad\text{with}\qquad
+  s_k(\pi^*) = \mu^* \quad \text{whenever } \pi_k^* > 0,
 \]
-where $M(\omega) = \sum_{k=1}^K \omega_k s_k(\omega)$, verifying convergence of the finite-iteration fixed-point solve independently of step-size tolerances. Proposition~2 governs only the fixed-profile inner problem and does not imply global convergence of outer alternating EM updates for $\eta$.
+where multiplying by $\pi_k^*$ and summing over $k$ gives $\mu^* = M^* / \tau > 0$.
 
-\subsection{Remark on warm-started Gibbs sampling and default prior (\texorpdfstring{$\alpha = 10^{-8}$}{alpha = 1e-8})}
+For each active component ($\pi_k^* > 0$), the KKT equality $s_k(\pi^*) = \mu^*$ ensures that the non-negative gene weights $X_g A_{kg} / (\mu^* d_g(\pi^*))$ sum to $1$ over $g$. Rewriting the update ratio and applying Jensen's inequality to $\log$ yields
+\begin{align*}
+  \log \frac{\tilde{\pi}_k^{(t+1)}}{\tilde{\pi}_k^{(t)}}
+  &= \log\!\left(\frac{M^*}{M^{(t)}} \sum_{g=1}^G \frac{X_g A_{kg}}{\mu^* d_g(\pi^*)} \frac{d_g(\pi^*)}{d_g(\pi^{(t)})}\right) \\
+  &\ge \log \frac{M^*}{M^{(t)}} + \sum_{g=1}^G \frac{X_g A_{kg}}{\mu^* d_g(\pi^*)} \log \frac{d_g(\pi^*)}{d_g(\pi^{(t)})}.
+\end{align*}
+Weighting by $\tilde{\pi}_k^* = \pi_k^* / \tau$, summing over all $k$ with $\tilde{\pi}_k^* > 0$, and using $\sum_k \tilde{\pi}_k^* X_g A_{kg} / (\mu^* d_g(\pi^*)) = (X_g / M^*)(1 - b_g / d_g(\pi^*))$ gives
+\[
+  D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t)}\right)
+  - D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t+1)}\right)
+  \ge \log \frac{M^*}{M^{(t)}}
+  + \frac{1}{M^*} \sum_{g=1}^G X_g \left(1 - \frac{b_g}{d_g(\pi^*)}\right) \log \frac{d_g(\pi^*)}{d_g(\pi^{(t)})}.
+\]
+Applying $\log q \le q - 1$ to $q = d_g(\pi^*) / d_g(\pi^{(t)}) > 0$ bounds the subtracted background sum from above:
+\[
+  \sum_{g=1}^G X_g \frac{b_g}{d_g(\pi^*)} \log \frac{d_g(\pi^*)}{d_g(\pi^{(t)})}
+  \le \sum_{g=1}^G X_g \left(\frac{b_g}{d_g(\pi^{(t)})} - \frac{b_g}{d_g(\pi^*)}\right)
+  = M^* - M^{(t)},
+\]
+which holds trivially when $b = 0$. Substituting this bound into the KL difference yields
+\begin{align*}
+  D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t)}\right)
+  - D_{\mathrm{KL}}\!\left(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(t+1)}\right)
+  &\ge \frac{\ell(\pi^*) - \ell(\pi^{(t)})}{M^*}
+  + \underbrace{\left(\frac{M^{(t)}}{M^*} - 1 - \log \frac{M^{(t)}}{M^*}\right)}_{\ge\, 0} \\
+  &\ge \frac{\ell(\pi^*) - \ell(\pi^{(t)})}{M^*} \ge 0.
+\end{align*}
 
-In scprism's hybrid mode, we initialize the conditional Gibbs chain at the finite-iteration fixed-point estimate obtained on the updated profiles. However, two distinctions separate Propositions~1--2 from a theoretical guarantee for Gibbs sampling. First, the default Gibbs prior uses $\alpha = 10^{-8} < 1$ on the unshifted profiles $(A, b_n)$ rather than $\alpha = 1$ on $(A', b'_n)$; for $\alpha < 1$, the prior term $(\alpha - 1)\sum_k \log \tilde{\omega}_k$ introduces positive curvature $(1 - \alpha)/\omega_k^2$ that diverges near simplex faces, so the marginal posterior is not globally log-concave and can concentrate high density near the boundary. Second, starting a Gibbs chain at a posterior mode does not imply first-sweep stationarity or bound the mixing time: even under $\alpha = 1$ with identical profiles, a mode-initialized chain can match the posterior mean while underestimating variance for many sweeps when profiles are nearly collinear. Propositions~1 and~2 therefore provide only a geometric motivation for mode initialization, not a mixing-time or finite-sample concentration guarantee; we evaluate warm-start convergence and CV accuracy empirically across both $\alpha = 10^{-8}$ and $\alpha = 1$ against multi-chain dispersed reference runs (Fig.~\ref{fig:method}f--g; Methods).
+Summing over $t = 0, \dots, T - 1$ telescopes the left-hand side. Using $D_{\mathrm{KL}}(\tilde{\pi}^* \| \tilde{\pi}^{(T)}) \ge 0$ and monotonicity $\ell(\pi^{(T)}) \ge \ell(\pi^{(t)})$ gives
+\[
+  \frac{\ell(\pi^*) - \ell(\pi^{(T)})}{M^*}
+  \le \frac{1}{T} \sum_{t=0}^{T-1} \frac{\ell(\pi^*) - \ell(\pi^{(t)})}{M^*}
+  \le \frac{D_{\mathrm{KL}}(\tilde{\pi}^* \,\|\, \tilde{\pi}^{(0)})}{T}
+  \xrightarrow{T \to \infty} 0.
+\]
+Finally, under Proposition~1's identifiability condition, $\pi^*$ is the unique global maximizer of the continuous function $\ell$ on compact $\mathcal{S}(\tau)$. Every subsequential limit of $(\pi^{(t)})$ attains $\ell(\pi^*)$ and therefore equals $\pi^*$, so the entire sequence converges to $\pi^*$. \hfill $\square$
+
+\paragraph{Finite-iteration optimality certificate.}
+Because $\ell$ is concave on $\mathcal{S}(\tau)$, first-order concavity $\ell(\pi^*) - \ell(\pi) \le \nabla \ell(\pi)^\top (\pi^* - \pi)$ yields the computable Frank--Wolfe upper bound at any iterate $\pi \in \mathcal{S}(\tau)$:
+\[
+  0 \le \ell(\pi^*) - \ell(\pi)
+  \le \max_{u \in \mathcal{S}(\tau)} \nabla \ell(\pi)^\top (u - \pi)
+  = \tau \max_{1 \le k \le K} s_k(\pi) - M(\pi).
+\]
+This certifies how close a finite-iteration fixed-point solution is to the global optimum independently of step-size stopping tolerances. Proposition~2 applies only to the fixed-profile inner problem and does not imply global convergence of outer alternating EM updates for $\eta$.
+
+\subsection{Remark on non-uniform priors (\texorpdfstring{$\alpha \ne 1$}{alpha != 1}) and warm-started Gibbs sampling}
+
+Propositions~1 and~2 govern the uniform prior ($\alpha = 1$) on the solver's effective profiles $(A', b')$. Two distinctions separate these results from a theoretical guarantee for scprism's hybrid Gibbs sampler:
+\begin{enumerate}
+  \item \textbf{Prior and profile mismatch.} For $\alpha > 1$, the prior term $(\alpha - 1)\sum_{k=1}^K \log \tilde{\pi}_k$ is strictly concave on $\operatorname{ri}(\mathcal{S}(\tau))$ and vanishes on the boundary, giving a unique interior mode regardless of the rank of $A_{\cdot, \mathcal{G}}$ (distinct from the maximum-likelihood estimate). Conversely, scprism's default Gibbs chain uses $\alpha = 10^{-8} < 1$ on the unshifted profiles $(A, b)$; for $\alpha < 1$, the prior term is convex and diverges toward $+\infty$ near simplex faces, so the marginal posterior is not globally log-concave and can concentrate near the boundary.
+  \item \textbf{Mixing time.} Initializing a Gibbs chain at a mode does not imply first-sweep stationarity or bound the mixing time: even under $\alpha = 1$ with identical profiles, a mode-initialized chain can match the posterior mean while underestimating posterior variance for many sweeps when profiles are nearly collinear.
+\end{enumerate}
+Propositions~1 and~2 therefore provide geometric motivation for mode initialization rather than a mixing-time or finite-sample concentration guarantee; we benchmark warm-start convergence and CV accuracy directly across both $\alpha = 10^{-8}$ and $\alpha = 1$ against multi-chain dispersed reference runs (Fig.~\ref{fig:method}f--g; Methods).
 
 \end{document}
