@@ -93,6 +93,80 @@
         "median_idc": 3.471095131440514e-06,
         "p_value": 0.007554057143531182
       }
+    },
+    "programs_raw_omega": {
+      "P0": {
+        "median_ilc": 0.1411101222038269,
+        "median_idc": 0.16095976531505585,
+        "rank_biserial_r_ilc_gt_idc": -0.015294213867341089,
+        "p_value": 0.7368474428772003,
+        "fdr": 0.7368474428772003
+      },
+      "P1": {
+        "median_ilc": 0.0816890224814415,
+        "median_idc": 0.019694428890943527,
+        "rank_biserial_r_ilc_gt_idc": 0.45669365645584437,
+        "p_value": 1.0368950847757115e-23,
+        "fdr": 2.5922377119392786e-23
+      },
+      "P2": {
+        "median_ilc": 0.05800987035036087,
+        "median_idc": 0.08964885026216507,
+        "rank_biserial_r_ilc_gt_idc": -0.15424444318617925,
+        "p_value": 0.0006984673348123041,
+        "fdr": 0.0011641122246871735
+      },
+      "P3": {
+        "median_ilc": 0.028310587629675865,
+        "median_idc": 0.1361253410577774,
+        "rank_biserial_r_ilc_gt_idc": -0.5382292433422041,
+        "p_value": 2.723964286555268e-32,
+        "fdr": 1.361982143277634e-31
+      },
+      "P4": {
+        "median_ilc": 5.033549133059978e-09,
+        "median_idc": 2.179131342927576e-06,
+        "rank_biserial_r_ilc_gt_idc": -0.14280681224795377,
+        "p_value": 0.0016965332670571696,
+        "fdr": 0.002120666583821462
+      }
+    },
+    "programs_normalized_omega_over_tau": {
+      "P0": {
+        "median_ilc": 0.3659395064888461,
+        "median_idc": 0.34321205655113113,
+        "rank_biserial_r_ilc_gt_idc": 0.07676047033954281,
+        "p_value": 0.0915899831770734,
+        "fdr": 0.11448747897134175
+      },
+      "P1": {
+        "median_ilc": 0.23886809395997077,
+        "median_idc": 0.03991415989788173,
+        "rank_biserial_r_ilc_gt_idc": 0.5659739916577016,
+        "p_value": 1.583779280145243e-35,
+        "fdr": 7.918896400726214e-35
+      },
+      "P2": {
+        "median_ilc": 0.13942741773668108,
+        "median_idc": 0.17242215210284823,
+        "rank_biserial_r_ilc_gt_idc": -0.07114860741495699,
+        "p_value": 0.117883372591851,
+        "fdr": 0.117883372591851
+      },
+      "P3": {
+        "median_ilc": 0.06798261179555144,
+        "median_idc": 0.2609202619872244,
+        "rank_biserial_r_ilc_gt_idc": -0.4266840307268369,
+        "p_value": 6.695145149110942e-21,
+        "fdr": 1.6737862872777354e-20
+      },
+      "P4": {
+        "median_ilc": 1.3251709395271665e-08,
+        "median_idc": 3.471095131440514e-06,
+        "rank_biserial_r_ilc_gt_idc": -0.12154212986555435,
+        "p_value": 0.007554057143531182,
+        "fdr": 0.012590095239218635
+      }
     }
   },
   "survival": {
@@ -112,7 +186,20 @@
     "lymphocyte_cox_age_adj_ci95_hi": 0.9657307707539984,
     "lymphocyte_cox_age_adj_p": 0.023933612208283297,
     "bcell_median_logrank_z": -2.7931238150690954,
-    "bcell_median_logrank_p": 0.005220170687847238
+    "bcell_median_logrank_p": 0.005220170687847238,
+    "cox_ph_diagnostics": {
+      "n_valid": 1079,
+      "n_excluded_missing_os_or_age": 16,
+      "n_events": 151,
+      "lym_hr": 0.7679204858612408,
+      "lym_ci95": [
+        0.6106301806935485,
+        0.9657267053776902
+      ],
+      "lym_wald_p": 0.023933612273576016,
+      "schoenfeld_lym_p": 0.4738782036503128,
+      "schoenfeld_age_p": 0.30842707277000525
+    }
   },
   "ihc_er_p0_auroc": 0.9336606381921897,
   "absolute_dna_purity": {
@@ -253,14 +340,32 @@
     "n_patients": 26,
     "n_cell_types": 9,
     "accuracy": {
-      "pearson_r": 0.9503298027297311,
-      "spearman_rho": 0.8492752222302221,
-      "rmse": 0.058785598460285415,
-      "mae": 0.02938952277098667,
-      "median_abs_diff": 0.012123345924224283,
-      "p99_abs_diff": 0.28603060418361104,
-      "max_abs_diff": 0.3210477764806835
+      "pearson_r": 0.9500385159301282,
+      "spearman_rho": 0.8486608294924501,
+      "rmse": 0.05893830664826628,
+      "mae": 0.029149583081654072,
+      "median_abs_diff": 0.011594240800076427,
+      "p99_abs_diff": 0.2854145535085185,
+      "max_abs_diff": 0.32150858950647054
     },
-    "uncertainty_error_spearman_rho": 0.4970308624965555
+    "uncertainty_error_spearman_rho": 0.46789491459144317,
+    "uncertainty_diagnostics": {
+      "n_total_entries": 234,
+      "n_retained_pred_ge_1e4": 189,
+      "n_excluded_pred_lt_1e4_or_zero_sd": 45,
+      "median_sd": 0.00020082279717918358,
+      "median_abs_err": 0.016403692685047683,
+      "median_err_over_sd": 84.8326251874469,
+      "empirical_95ci_coverage": 0.010582010582010581,
+      "patient_bootstrap_r_ci95": [
+        0.9090391976044637,
+        0.9783303383283302
+      ],
+      "patient_bootstrap_sd_err_rho_ci95": [
+        0.32468201514053435,
+        0.5848789962948897
+      ]
+    },
+    "training_fold_only_gene_filter": true
   }
 }

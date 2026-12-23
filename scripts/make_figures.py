@@ -553,7 +553,7 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     cfgs = [
         ("GBM\nFP GPU", b3c[("instaprism_cuda", 1)], b3c[("instaprism_cuda", 0)]),
         ("GBM\nGibbs GPU", b3c[("bayesprism_cuda_triton", 1)], b3c[("bayesprism_cuda_triton", 0)]),
-        ("GTEx\nStage-1 Z", gtex_z_mb, gtex_zgt_mb),
+        ("GTEx\n3D vs 2D*", gtex_z_mb, gtex_zgt_mb),
     ]
     xc = np.arange(len(cfgs))
     wc = 0.34
@@ -646,28 +646,30 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
     ax_f.set_xticklabels(["1", "10", "100", "500"])
     ax_f.set_yticks([1e-3, 1e-2, 1e-1, 1.0])
     ax_f.set_xlabel("Gibbs iteration $t$")
-    ax_f.set_ylabel(r"$\max|\theta_t - \theta_{\mathrm{GT}}|$")
+    ax_f.set_ylabel("Mean max dev. from ref.")
     ax_f.legend(loc="upper right", fontsize=4.9, handlelength=1.15, labelspacing=0.16, borderpad=0.1)
     _label_in(fig, "f", col_lbl_x[1], lbl_r2)
 
-    # Panel g: CV relative MAE (%) vs chain length L (deconvolution + embedding)
+    # Panel g: CV relative MAE (%) vs chain length L (separating init vs schedule)
     ax_g = _ax_in(fig, col_x[2], y_r2, col_w[2], h_row)
     curves_d = ws["deconvolution"]["curves"]
     curves_e = ws["embedding"]["curves"]
     Ls = np.array([p["chain_length"] for p in curves_d["map_b50_th1"]], dtype=float)
     md = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_d["map_b50_th1"]])
+    ud_same = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_d["unif_b50_th1"]])
     ud = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_d["unif_half_th2"]])
     me = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_e["map_b50_th1"]])
+    ue_same = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_e["unif_b50_th1"]])
     ue = np.array([p["cv_rel_mae_subst_mean"] * 100.0 for p in curves_e["unif_half_th2"]])
 
     base_d = float(ud[Ls == 1000][0])
     ax_g.axhline(base_d, color=C["cobalt"], ls=":", lw=0.7, alpha=0.65, zorder=0)
     vis_d = ud <= 24.5
     vis_e = ue <= 24.5
-    ax_g.plot(Ls[vis_d], ud[vis_d], "--s", ms=2.2, lw=1.0, color=C["cobalt"], alpha=0.65, label="Deconv unif.")
-    ax_g.plot(Ls, md, "-o", ms=2.5, lw=1.35, color=C["cobalt"], label="Deconv FP")
-    ax_g.plot(Ls[vis_e], ue[vis_e], "--^", ms=2.2, lw=1.0, color=C["plum"], alpha=0.65, label="Embed unif.")
-    ax_g.plot(Ls, me, "-o", ms=2.5, lw=1.35, color=C["plum"], label="Embed FP")
+    ax_g.plot(Ls[vis_d], ud[vis_d], "--s", ms=2.1, lw=1.0, color=C["cobalt"], alpha=0.65, label="Deconv unif (L/2)")
+    ax_g.plot(Ls, md, "-o", ms=2.4, lw=1.35, color=C["cobalt"], label="Deconv FP (b=50)")
+    ax_g.plot(Ls[vis_e], ue[vis_e], "--^", ms=2.1, lw=1.0, color=C["plum"], alpha=0.65, label="Embed unif (L/2)")
+    ax_g.plot(Ls, me, "-o", ms=2.4, lw=1.35, color=C["plum"], label="Embed FP (b=50)")
 
     y550 = float(md[Ls == 550][0])
     y1000 = float(md[Ls == 1000][0])
@@ -697,11 +699,11 @@ def make_fig1(results_dir: Path, out_dir: Path) -> None:
         arrowprops=dict(arrowstyle="-", color=C["crimson"], lw=0.65, shrinkA=1, shrinkB=2.5),
     )
     ax_g.set_xlim(60, 1060)
-    ax_g.set_ylim(0.0, 24.0)
+    ax_g.set_ylim(0.0, 24.5)
     ax_g.set_xticks([200, 400, 600, 800, 1000])
     ax_g.set_xlabel("Total chain length $L$")
     ax_g.set_ylabel("CV rel. MAE (%)")
-    ax_g.legend(loc="upper right", fontsize=4.8, handlelength=1.1, labelspacing=0.16, borderpad=0.1)
+    ax_g.legend(loc="upper right", fontsize=4.4, handlelength=1.1, labelspacing=0.16, borderpad=0.08)
     _label_in(fig, "g", col_lbl_x[2], lbl_r2)
 
     _save(fig, out_dir, "fig1_method_gbm")
@@ -1504,7 +1506,7 @@ def make_tableED1(results_dir: Path, tables_dir: Path) -> None:
 
     lines = [
         r"\begin{table}[t]",
-        r"\caption{\textbf{Benchmark summary across three real bulk RNA-seq cohorts.} Median wall time ($n=3$ post-warmup repeats; R BayesPrism $n=1$), peak allocated GPU VRAM, and parity/validation metrics (Ryzen~7~9800X3D, 8 CPU threads; RTX~5080, 16\,GB VRAM). All non-R rows are scprism modes; GTEx Gibbs (GPU) uses streaming \texttt{keep\_cell\_type\_z=False}. $^*$Parent R RSS (4,781\,MB) excludes 8 workers; $^\dagger$fastest R InstaPrism core count (4 cores).}\label{tab:ED1}",
+        r"\caption{\textbf{Benchmark summary across three real bulk RNA-seq cohorts.} Median wall time ($n=3$ post-warmup repeats; R BayesPrism $n=1$), peak allocated GPU VRAM, and parity/validation metrics (Ryzen~7~9800X3D, 8 CPU threads; RTX~5080, 16\,GB VRAM). All non-R rows are scprism modes; GTEx Gibbs (GPU) uses streaming \texttt{keep\_cell\_type\_z=False}; embedding timings start from shared upstream deconvolution and exclude deconvolution and NMF initialization. $^*$Parent R RSS (4,781\,MB) excludes 8 workers; $^\dagger$fastest R InstaPrism core count (4 cores).}\label{tab:ED1}",
         r"\centering",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{4pt}",
@@ -1526,15 +1528,15 @@ def make_tableED1(results_dir: Path, tables_dir: Path) -> None:
         # GTEx v8
         f"GTEx v8 ($N=4{{,}}288$, & Fixed-point (CPU, 8t) & {_f_s(b7_by['instaprism_cpu_8t']['timing']['median_s'])} & --- & $r=1.000000$ vs. GPU \\\\",
         f"$G=16{{,}}495$, $K=114$, & Fixed-point (GPU) & {_f_s(b7_by['instaprism_cuda']['timing']['median_s'])} & {b7_by['instaprism_cuda']['peak_vram_alloc_mb']:.0f} & $r=0.9998$ vs. Gibbs (${b7_by['bayesprism_exact_cuda']['timing']['median_s'] / b7_by['instaprism_cuda']['timing']['median_s']:.0f}\\times$) \\\\",
-        f"$C=44$, non-tumor, & Hybrid (GPU) & {_f_s(b7_by['hybrid_exact_cuda']['timing']['median_s'])} & {b7_by['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & LDO $r=0.838$; H\\&E 7/8 $\\mathrm{{FDR}}<0.01$; CV $\\rho=0.968$ \\\\",
+        f"$C=44$, non-tumor, & Hybrid (GPU) & {_f_s(b7_by['hybrid_exact_cuda']['timing']['median_s'])} & {b7_by['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & LDO $r=0.837$; H\\&E 7/8 $\\mathrm{{FDR}}<0.01$; CV $\\rho=0.968$ \\\\",
         f"209k nuclei CSR) & Gibbs (GPU, stream $Z$) & {_f_s(b7_by['bayesprism_exact_cuda']['timing']['median_s'])} & {b7_by['bayesprism_exact_cuda']['peak_vram_alloc_mb']:.0f} & 5.8\\,MB $Z_{{gt}}$ (vs. 24.9\\,GB 3D $Z$) \\\\",
         r"\midrule",
         # TCGA-BRCA
-        f"TCGA-BRCA ($N=1{{,}}095$, & Fixed-point (CPU, 8t / GPU) & {_f_s(b8_dec['instaprism_cpu_8t']['timing']['median_s'])} / {_f_s(b8_dec['instaprism_cuda']['timing']['median_s'])} & --- / {b8_dec['instaprism_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.9977$ vs. Gibbs; LPO $r=0.950$ \\\\",
-        f"$G=15{{,}}933$, $K=29$, & Hybrid (GPU) & {_f_s(b8_dec['hybrid_exact_cuda']['timing']['median_s'])} & {b8_dec['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & ABSOLUTE $\\rho=0.484$; Lym Cox HR $0.77$ ($p=0.024$) \\\\",
+        f"TCGA-BRCA ($N=1{{,}}095$, & Fixed-point (CPU, 8t / GPU) & {_f_s(b8_dec['instaprism_cpu_8t']['timing']['median_s'])} / {_f_s(b8_dec['instaprism_cuda']['timing']['median_s'])} & --- / {b8_dec['instaprism_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.9977$ vs. Gibbs \\\\",
+        f"$G=15{{,}}933$, $K=29$, & Hybrid (GPU) & {_f_s(b8_dec['hybrid_exact_cuda']['timing']['median_s'])} & {b8_dec['hybrid_exact_cuda']['peak_vram_alloc_mb']:.0f} & LPO $r=0.950$; ABSOLUTE $\\rho=0.484$; Cox HR $0.77$ \\\\",
         f"$C=9$, $K_{{\\mathrm{{prog}}}}=5$, & Gibbs (GPU) & {_f_s(b8_dec['bayesprism_exact_cuda']['timing']['median_s'])} & {b8_dec['bayesprism_exact_cuda']['peak_vram_alloc_mb']:.0f} & $\\theta_f$ $r=0.9978$ vs. Hybrid; CV $\\rho=0.986$ \\\\",
         f"100k cells CSR) & Embed Fixed-point CPU (8t) / GPU (20 cyc) & {_f_s(b8_emb['fp_cpu_8t']['timing']['median_s'])} / {_f_s(b8_emb['fp_cuda']['timing']['median_s'])} & --- / 196 & $\\omega$ $r=0.99996$; $\\log\\eta$ $r=0.99983$ \\\\",
-        f" & Embed Hybrid / Gibbs (GPU, 20 cyc) & {_f_s(b8_emb['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(b8_emb['full_gibbs_exact_cuda']['timing']['median_s'])} & 196 / 162 & ILC P1 $p<10^{{-34}}$; $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.992$ \\\\",
+        f" & Embed Hybrid / Gibbs (GPU, 20 cyc) & {_f_s(b8_emb['hybrid_exact_cuda']['timing']['median_s'])} / {_f_s(b8_emb['full_gibbs_exact_cuda']['timing']['median_s'])} & 196 / 162 & ILC P1 $\\omega_1/\\tau$ $r_{{rb}}=0.57$ ($\\mathrm{{FDR}}<10^{{-34}}$); $\\omega_{{\\mathrm{{cv}}}}$ $\\rho=0.992$ \\\\",
         r"\bottomrule",
         r"\end{tabular}%",
         r"}",
