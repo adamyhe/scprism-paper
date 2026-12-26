@@ -1,0 +1,23 @@
+\begin{table}[htbp]
+\caption{\textbf{Pseudobulk validation and posterior uncertainty calibration.} Accuracy (Pearson $r$), Spearman rank association between posterior standard deviation ($\mathrm{SD} = \hat{\theta}_f \cdot \theta_{\mathrm{cv}}$) and absolute error $|\hat{\theta}_f - \theta_{\mathrm{true}}|$, retained entries, error-to-SD ratio, and normal-approximation 95\% interval coverage ($\hat{\theta}_f \pm 1.96\,\mathrm{SD}$) across well-specified fixed-profile simulations ($N=100$, $G=5{,}000$, $C=6$, hybrid $\alpha=10^{-8}$; 50\%/90\% coverage: 49.7\%/88.8\% at 500k reads and 47.6\%/90.6\% at 20k reads), mismatched-reference synthetic regimes ($N=100$, $G=5{,}000$, $C=6$, exact GPU Gibbs $\alpha=1$), and held-out GTEx v8 leave-donor-out (LDO; 16 donors, 25 donor--tissue pairs, $C=44$) and TCGA-BRCA leave-patient-out (LPO; 26 patients, $C=9$) pseudobulks (hybrid $\alpha=10^{-8}$). Synthetic entries are filtered at $\theta_{\mathrm{true}} \ge 0.02$; real-cohort pseudobulk entries are filtered at $\hat{\theta}_f \ge 10^{-4}$ with positive SD (parentheses show donor- or patient-cluster bootstrap 95\% CIs).}\label{tab:ED2}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccrrr@{}}
+\toprule
+Cohort / regime & Depth / scope & Fraction $r$ (95\% CI) & SD--error $\rho$ (95\% CI) & Retained $n$ & Median $|\text{err}|/\text{SD}$ & 95\% cov. \\
+\midrule
+Synthetic, well-specified & 500k reads ($N=100$) & 1.0000 & 0.138 & 555 / 600 & 0.68 & 95.5\% \\
+Synthetic, well-specified & 20k reads ($N=100$) & 0.9993 & 0.157 & 555 / 600 & 0.70 & 94.8\% \\
+\midrule
+Synthetic mismatch: non-tumor & 500k reads ($N=100$) & 0.9997 & 0.234 & 532 / 600 & 3.35 & 29.1\% \\
+Synthetic mismatch: het. tumor & 500k reads ($N=100$) & 0.9984 & 0.486 & 516 / 600 & 7.81 & 13.2\% \\
+Synthetic mismatch: low-depth tumor & 20k reads ($N=100$) & 0.9909 & 0.561 & 522 / 600 & 4.78 & 16.5\% \\
+\midrule
+GTEx v8 4-fold LDO pseudobulks & 16 donors ($C=44$) & 0.837 (0.699--0.924) & 0.560 (0.459--0.665) & 438 / 1,100 & 38.2 & 4.3\% \\
+TCGA-BRCA 5-fold LPO pseudobulks & 26 patients ($C=9$) & 0.950 (0.909--0.978) & 0.468 (0.325--0.585) & 189 / 234 & 84.8 & 1.1\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
